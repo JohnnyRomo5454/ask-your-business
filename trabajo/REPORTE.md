@@ -3,7 +3,7 @@
 **Qué se hizo:** revisión de la cola 08, auditoría como cliente, como ingeniero y como atacante, README en dos idiomas con imagen real, `trabajo/FINAL.md` y `trabajo/ENTREGA.md`.
 
 **Cómo se comprobó**
-- **Clon limpio**, siguiendo solo el README: instalar, `check`, demo, evaluaciones y recorrido en el navegador.
+- **Clon limpio**, siguiendo solo el README: instalar, `check` (543 tests), demo, evaluaciones y recorrido en el navegador (25). Todo en verde, y en GitHub también.
 - **150 preguntas nuevas** (30 por negocio, y 20 más por negocio después de corregir), escritas por alguien que no vio las reglas. Comparé cada respuesta con el número calculado aparte sobre los datos.
 - **22 ataques nuevos** convertidos en tests: órdenes en celdas y columnas, `__proto__`, archivos que mienten, celdas de dos millones de letras, fórmulas disfrazadas.
 - **Todo el historial**: sin llaves, sin correos reales, sin teléfonos, sin nombres de clientes ni de otros proyectos.

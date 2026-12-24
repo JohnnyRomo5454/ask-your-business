@@ -1,3 +1,3 @@
-estado: en_progreso
+estado: libre
 cola: 09
-hora: 2026-12-24T18:42:59Z
+hora: 2026-12-24T18:50:39Z
