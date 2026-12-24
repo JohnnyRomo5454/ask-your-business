@@ -8,7 +8,3 @@ coverage/
 *.log
 test-results/
 playwright-report/
-
-# Working notes
-/CLAUDE.md
-/trabajo/
