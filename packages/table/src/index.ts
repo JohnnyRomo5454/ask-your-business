@@ -1,13 +1,13 @@
-import type { Column, ColumnRef, Dataset, Issue, IssueCode, Table } from '@ayb/contracts';
+import type { Column, ColumnRef, Dataset, FileProblem, Issue, IssueCode, Table } from '@ayb/contracts';
 import { kindOf, reader, styleEvidence, typeColumn, type DateOrder, type Kind, type Note, type NumberStyle, type Reading } from './columns.ts';
 import { readCsv } from './csv.ts';
 import { CODES } from './currency.ts';
 import { findTables, type FoundTable } from './layout.ts';
-import { LIMITS, Unreadable, type FileProblem, type Limits, type RawRow, type RawSheet } from './raw.ts';
+import { LIMITS, Unreadable, type Limits, type RawRow, type RawSheet } from './raw.ts';
 import { plainWords } from './values.ts';
 import { readXlsx } from './xlsx.ts';
 
-export { LIMITS, type FileProblem, type Limits } from './raw.ts';
+export { LIMITS, type Limits } from './raw.ts';
 export { type DateOrder, type NumberStyle } from './columns.ts';
 
 export interface ReadOptions {

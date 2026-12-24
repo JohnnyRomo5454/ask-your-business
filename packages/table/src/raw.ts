@@ -1,3 +1,5 @@
+import type { FileProblem } from '@ayb/contracts';
+
 /** What Excel says about a number through its format. */
 export type NumberLook = 'plain' | 'date' | 'datetime' | 'time' | 'percent' | 'money' | 'code';
 
@@ -38,11 +40,6 @@ export const LIMITS = {
   sheets: 60,
 } as const;
 export type Limits = { readonly [Key in keyof typeof LIMITS]: number };
-
-/** Why a file cannot be used at all. Each one has its own message for the person. */
-export type FileProblem =
-  | 'empty' | 'no_rows' | 'too_big' | 'inflates_too_much' | 'too_many_rows' | 'too_many_columns'
-  | 'damaged' | 'password' | 'old_excel' | 'not_a_spreadsheet';
 
 export class Unreadable extends Error {
   readonly problem: FileProblem;

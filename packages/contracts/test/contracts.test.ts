@@ -139,7 +139,7 @@ describe('Result', () => {
 });
 
 describe('Answer', () => {
-  const mark = { group: 0, label: 'Latte', text: '$4.50', start: 0, size: 1, negative: false, at: 0.5, width: 0.8, missing: false, incomplete: false, before: null, series: 0, rows };
+  const mark = { group: 0, label: 'Latte', text: '$4.50', start: 0, size: 1, negative: false, at: 0.5, width: 0.8, missing: false, strong: true, incomplete: false, before: null, series: 0, rows };
   const answer = { language: 'en', blocks: [{ sentence: 'You sold $4.50.', headline: '$4.50', detail: null, chart: { kind: 'bars', why: 'compare_groups', marks: [mark], ticks: [{ at: 0, text: '0' }], zero: 0, series: [] }, rows }], notes: [] };
   it('accepts a sentence with its chart', () => accepts(Answer, answer));
   const block = answer.blocks[0];

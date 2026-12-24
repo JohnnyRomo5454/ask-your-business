@@ -126,3 +126,9 @@ export const Dataset = z
     path: ['tables'],
   });
 export type Dataset = z.infer<typeof Dataset>;
+
+/** Why a file cannot be used at all. Each one has its own message for the person. */
+export const FileProblem = z.enum([
+  'empty', 'no_rows', 'too_big', 'inflates_too_much', 'too_many_rows', 'too_many_columns', 'damaged', 'password', 'old_excel', 'not_a_spreadsheet',
+]);
+export type FileProblem = z.infer<typeof FileProblem>;

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Language, RowSet } from './common.ts';
+import { Plan } from './plan.ts';
 
 export const Mark = z.strictObject({
   /** Position of the group in the block, to go back to its rows. */
@@ -16,6 +17,8 @@ export const Mark = z.strictObject({
   width: z.number().min(0).max(1),
   /** The value has nothing to draw. */
   missing: z.boolean(),
+  /** The one the sentence talks about. */
+  strong: z.boolean(),
   incomplete: z.boolean(),
   before: z.strictObject({ text: z.string(), start: z.number().min(0).max(1), size: z.number().min(0).max(1) }).nullable(),
   /** Shade of the violet, for a second group. */
@@ -35,6 +38,28 @@ export const Chart = z.strictObject({
   series: z.array(z.string()),
 });
 export type Chart = z.infer<typeof Chart>;
+
+export const ReportItem = z.strictObject({
+  sentence: z.string().min(1),
+  /** Which part explains it, only when one does. Never a cause: the file does not know causes. */
+  because: z.string().nullable(),
+  /** To open it as an answer, with its chart and its rows. */
+  plan: Plan,
+});
+export type ReportItem = z.infer<typeof ReportItem>;
+
+export const Report = z.strictObject({
+  language: Language,
+  title: z.string(),
+  span: z.string(),
+  /** What moved in the last week. */
+  changes: z.array(ReportItem).max(5),
+  /** What is always there and is easy to miss. */
+  worth: z.array(ReportItem).max(5),
+  /** What was left out of the calculations. */
+  notes: z.array(z.string()),
+});
+export type Report = z.infer<typeof Report>;
 
 export const AnswerBlock = z.strictObject({
   /** The sentence that answers. */
