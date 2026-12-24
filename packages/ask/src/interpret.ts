@@ -59,6 +59,8 @@ const ROWS = ['orders', 'invoices', 'payments', 'tickets'] as const satisfies re
 const PAID = /^(?:paid|pagad[oa]s?|cobrad[oa]s?|settled|closed)$/i;
 const LATE = /^(?:overdue|past due|late|vencid[oa]s?|atrasad[oa]s?)$/i;
 
+const isNumeric = (column: CatalogColumn): boolean => column.type === 'number' || column.type === 'money' || column.type === 'percent';
+
 const plural = (text: string): boolean => /(?:s|quienes)$/i.test(text.trim()) && !/(?:^|\s)(?:mas|menos|mes|sales?)$/i.test(text.trim());
 
 export class Interpreter {
@@ -114,8 +116,8 @@ export class Interpreter {
     const values = this.#values();
     filters.push(...values.filters, ...this.#hours(), ...this.#holes());
 
-    const superlative = line.has('least') && !this.#leastIsMinus() ? 'least' : line.has('most', 'busiest', 'best_seller') ? 'most' : null;
-    const groups = this.#groups(superlative !== null, [...values.roles]);
+    const superlative = (line.has('least') && !this.#leastIsMinus()) || line.has('cheap') ? 'least' : line.has('most', 'busiest', 'best_seller', 'expensive') ? 'most' : null;
+    const groups = this.#groups(superlative !== null, [...values.roles], values.columns);
     if (superlative && groups.length === 0 && !this.#dayAsked && this.#forks.length === 0) this.#implied(groups);
     if (values.versus && groups.length === 0) groups.push(this.#byRole(values.versus));
     // "break it down by hour" is not a fall.
@@ -150,14 +152,15 @@ export class Interpreter {
     const line = this.#line;
     const meaningful = line.items.filter((item) => item.kind !== 'silent');
     if (meaningful.length === 0 || meaningful.every((item) => item.kind === 'concept' && item.id === 'greeting')) throw new Cannot('not_a_question');
-    if (line.has('command')) throw new Cannot('order');
+    const has = (...concepts: Concept[]): boolean => line.items.some((item, i) => item.kind === 'concept' && line.is(i, ...concepts));
+    if (has('command')) throw new Cannot('order');
     // "¿Por qué canal…?" asks which one, not why.
     for (const i of line.find('why')) if (/^por qu[eé]$/i.test(line.items[i]?.text ?? '') && line.is(i + 1, ...ROLES)) line.use(i);
-    if (line.has('why')) throw new Cannot('why');
-    if (line.has('advice')) throw new Cannot('advice');
-    if (line.has('future')) throw new Cannot('prediction');
+    if (has('why')) throw new Cannot('why');
+    if (has('advice')) throw new Cannot('advice');
+    if (has('future')) throw new Cannot('prediction');
     line.take('greeting');
-    if (line.has('payable')) throw new Cannot('missing', both('what you owe to others', 'lo que tú debes a otros'));
+    if (has('payable')) throw new Cannot('missing', both('what you owe to others', 'lo que tú debes a otros'));
     // "More than once" is not eleven.
     if (this.language === 'en' && line.items.some((item) => /^once$/i.test(item.text))) throw new Cannot('unknown_word', both('once', 'once'));
     const foreign = line.items[line.find('foreign')[0] ?? -1];
@@ -308,7 +311,7 @@ export class Interpreter {
     return match[3] ? move(`${whole}.${(match[2] ?? '').padEnd(3, '0')}`, 0n, 3, 3) : match[2] ? `${whole}.${match[2]}` : whole;
   }
 
-  #values(): { filters: FilterSpec[]; roles: Set<Role>; versus: Role | null } {
+  #values(): { filters: FilterSpec[]; roles: Set<Role>; columns: ColumnRef[]; versus: Role | null } {
     const line = this.#line;
     const found: { index: number; matches: readonly ValueMatch[]; not: boolean }[] = [];
     line.items.forEach((_, i) => {
@@ -347,7 +350,7 @@ export class Interpreter {
     }
     const versus = [...byRole].find(([, { values, not }]) => values.length > 1 && !not)?.[0] ?? null;
     if (versus) line.take('compared');
-    return { filters: [...byRole].map(([role, { values, not }]) => this.#isOneOf(role, values, not)), roles: new Set([...byRole].flatMap(([role, { not }]) => (not ? [] : [role]))), versus };
+    return { filters: [...byRole].map(([role, { values, not }]) => this.#isOneOf(role, values, not)), roles: new Set([...byRole].flatMap(([role, { not }]) => (not ? [] : [role]))), columns: found.flatMap(({ matches, not }) => (not ? [] : matches.map((match) => match.column.ref))), versus };
   }
 
   /** Whether a word is the name in the file, or only a common word that looks the same. */
@@ -380,6 +383,9 @@ export class Interpreter {
       const near = [i - 1, i + 1, i - 2, i + 2].some((at) => line.is(at, 'invoices', 'orders') || line.is(at, 'status'));
       return near && !line.is(i, 'owe', 'overdue') ? item.matches : null;
     }
+    const before = line.items[i - 1];
+    const introduced = before?.kind === 'column' ? item.matches.some((match) => before.places.some((place) => place.column.ref === match.column.ref)) : before?.kind === 'concept' && item.matches.some((match) => match.column.role === ROLE_OF[before.id]);
+    if (introduced) return item.matches;
     const named = /^(?:of|for|de|del|para|con|with)$/i.test(line.items[i - 1]?.text ?? '') || (also.kind === 'concept' && also.id === 'foreign');
     return named ? item.matches : null;
   }
@@ -452,7 +458,7 @@ export class Interpreter {
 
   // ---- groups
 
-  #groups(superlative: boolean, filtered: readonly Role[]): GroupSpec[] {
+  #groups(superlative: boolean, filtered: readonly Role[], named: readonly ColumnRef[]): GroupSpec[] {
     const line = this.#line;
     const groups: GroupSpec[] = [];
     let lastBy = -5;
@@ -500,7 +506,9 @@ export class Interpreter {
       } else if (item.kind === 'column') {
         const [place] = item.places;
         if (!place || line.is(before, 'how_many')) return;
-        if (by || asked) {
+        // "del plan Anual": the name of the column only introduces the value.
+        if (!by && named.some((column) => item.places.some((one) => one.column.ref === column))) return line.use(i);
+        if (by || (asked && !isNumeric(place.column))) {
           note();
           add(this.#byColumn(item.places), ...used);
         }
@@ -514,7 +522,7 @@ export class Interpreter {
       if (line.has('sell') && buyer) add(this.#byRole('customer'), at);
       else if (line.has('sell') && this.#facts.has('person')) add(this.#byRole('person'), at);
       else if (line.has('sell')) throw new Cannot('missing', this.#roleName('person'));
-      else add(this.#byRole('customer'), at);
+      else add(this.#byRole(!this.#facts.has('customer') && this.#facts.has('person') ? 'person' : 'customer'), at);
     }
     if (groups.length === 0 && superlative && line.has('when')) {
       line.take('when');
@@ -633,6 +641,14 @@ export class Interpreter {
       return { op, column: table.mainDate };
     }
 
+    const own = this.#ownColumn(superlative, groups);
+    if (own) return own;
+    if (line.has('expensive', 'cheap')) {
+      line.take('expensive', 'cheap', 'sales', 'which');
+      const price = facts.columnIn(sales, 'unit_price') ?? facts.catalog.tables.map((table) => facts.columnIn(table, 'unit_price')).find((one) => one !== null);
+      if (!price) throw new Cannot('missing', both('prices', 'precios'));
+      return groups.length > 0 ? { op: 'average', column: price.ref } : { op: superlative === 'least' ? 'min' : 'max', column: price.ref };
+    }
     if (line.has('owe', 'overdue')) return this.#owed(filters, counted);
     if (line.has('late') || (line.has('takes') && line.has('receive'))) {
       const column = facts.catalog.tables.map((table) => facts.columnIn(table, 'days_late')).find((one) => one !== null);
@@ -733,6 +749,13 @@ export class Interpreter {
     const nounAt = asked < 0 ? -1 : line.next(asked);
     const noun = line.at(nounAt);
     const role = noun?.kind === 'concept' ? ROLE_OF[noun.id] : undefined;
+    if (noun?.kind === 'column') {
+      const [place] = noun.places;
+      if (place && !isNumeric(place.column)) {
+        line.use(asked, nounAt);
+        return { op: 'count_distinct', column: place.column.ref };
+      }
+    }
     if (role && noun) {
       line.use(asked, nounAt);
       const sold = line.take('sell');
@@ -798,14 +821,6 @@ export class Interpreter {
         this.#forkMeasure(both('The most in money, or in units?', superlative === 'most' ? '¿Lo que más en dinero, o en unidades?' : '¿Lo que menos en dinero, o en unidades?'), [[both('In money', 'En dinero'), revenue()], [both('In units', 'En unidades'), units()]]);
       }
       return revenue();
-    }
-    // The name of a column with numbers: "average days open".
-    const column = line.items.findIndex((item, i) => line.at(i) && item.kind === 'column' && item.places.some((place) => place.column.type === 'number' || place.column.type === 'money' || place.column.type === 'percent'));
-    const place = line.items[column];
-    if (place?.kind === 'column') {
-      line.use(column);
-      const [first] = place.places.filter((one) => one.column.type !== 'text' && one.column.type !== 'date');
-      if (first) return averaged || first.column.type === 'percent' ? average(first.column.ref) : { op: 'sum', column: first.column.ref };
     }
     if (averaged && sales?.mainAmount) return this.#averageOf(sales, average);
     // "best customers", "top 5 products": without another word, the best is who brings more money.
@@ -880,6 +895,20 @@ export class Interpreter {
     if (!sales?.mainAmount || !right) throw new Cannot('missing', this.#roleName('cost'));
     const top = { op: 'difference', left: { op: 'sum', column: sales.mainAmount }, right: { op: 'sum', column: right } } as const;
     return margin ? { op: 'ratio', top, bottom: { op: 'sum', column: sales.mainAmount } } : top;
+  }
+
+  /** A column with numbers called by its name: "average duration", "tips by stylist", "how much stock". */
+  #ownColumn(superlative: 'most' | 'least' | null, groups: readonly GroupSpec[]): Measure | null {
+    const line = this.#line;
+    const index = line.items.findIndex((item, i) => line.at(i) && item.kind === 'column' && item.places.some((place) => isNumeric(place.column)));
+    const item = line.items[index];
+    if (item?.kind !== 'column') return null;
+    const column = item.places.find((place) => isNumeric(place.column))?.column;
+    if (!column) return null;
+    line.use(index);
+    line.take('how_many', 'how_much', 'units');
+    if (line.take('average') || column.type === 'percent') return { op: 'average', column: column.ref };
+    return this.#single(column.ref, superlative, groups);
   }
 
   /** What is still to be collected: invoices less payments, or the invoices that are not paid. */

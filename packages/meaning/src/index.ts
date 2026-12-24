@@ -67,7 +67,9 @@ function candidates(columns: readonly ColumnMeaning[], ...roles: Role[][]): Colu
 
 /** "Total" wins over "Subtotal": the second is already inside the first. */
 function bestAmounts(columns: readonly ColumnMeaning[], table: Table): ColumnRef[] {
-  const found = candidates(columns, ['amount'], ['paid_amount'], ['cost']);
+  // A list of services with a price each, and without quantities: the price is what was charged.
+  const price: Role[] = columns.some((column) => column.role === 'quantity') || !columns.some((column) => column.role === 'date') ? [] : ['unit_price'];
+  const found = candidates(columns, ['amount'], ['paid_amount'], price, ['cost']);
   const nameOf = (ref: ColumnRef): string => plain(table.columns.find((column) => column.ref === ref)?.name ?? '');
   const whole = found.filter((ref) => !/(?:^| )(?:subtotal|sub total|before tax|sin iva|neto|net|refund|refunded|reembolso)(?: |$)/.test(nameOf(ref)));
   const totals = whole.filter((ref) => /^(?:grand )?total(?: |$)/.test(nameOf(ref)));

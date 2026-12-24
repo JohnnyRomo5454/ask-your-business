@@ -41,13 +41,13 @@ export const RULES: readonly Rule[] = [
   { role: 'reason', name: word('reason|motivo|razon(?! social)|causa|why'), types: TEXT },
   { role: 'channel', name: word('channel|canal|source|origen|came from'), types: TEXT },
   { role: 'supplier', name: word('supplier|vendor|proveedor|proveedora'), types: TEXT },
-  { role: 'category', name: word('category|type|kind|group|department|line|family|categoria|tipo|grupo|departamento|linea|familia|rubro|concepto'), types: TEXT },
-  { role: 'person', name: word('employee|seller|sold by|staff|sales ?person|rep|cashier|worker|technician|vendedora?|empleado|empleada|cajera?|mesero|mesera|atendio|tecnico|responsable'), types: TEXT },
-  { role: 'place', name: word('city|town|location|store|branch|region|country|zone|address|ciudad|sucursal|tienda|local|pais|zona|provincia|direccion|barrio'), types: TEXT },
+  { role: 'category', name: word('category|plan|membership|membresia|type|kind|group|department|line|family|categoria|tipo|grupo|departamento|linea|familia|rubro|concepto'), types: TEXT },
+  { role: 'person', name: word('employee|seller|sold by|staff|sales ?person|rep|cashier|worker|technician|vendedora?|empleado|empleada|stylist|estilista|barber|barbero|doctor|doctora|coach|trainer|entrenadora?|driver|chofer|agent|agente|asesora?|instructora?|teacher|profesora?|barista|cajera?|mesero|mesera|atendio|tecnico|responsable'), types: TEXT },
+  { role: 'place', name: word('city|town|location|store|branch|region|country|zone|address|ciudad|sucursal|sede|warehouse|almacen|bodega|tienda|local|pais|zona|provincia|direccion|barrio'), types: TEXT },
   { role: 'note', name: word('notes?|comments?|remarks?|notas?|comentarios?|observacion|observaciones'), types: TEXT },
-  { role: 'customer', name: word('customers?|clients?|buyer|company|bill to|clientes?|comprador|compradora|empresa|razon social'), types: TEXT },
+  { role: 'customer', name: word('customers?|clients?|members?|patients?|students?|guests?|tenants?|socio|socia|miembro|paciente|alumno|alumna|huesped|inquilino|buyer|company|bill to|clientes?|comprador|compradora|empresa|razon social'), types: TEXT },
   { role: 'project', name: word('projects?|obras?|proyectos?|site'), types: TEXT },
-  { role: 'product', name: word('products?|items?|article|service|dish|model|productos?|articulos?|servicio|plato|modelo|prenda'), types: TEXT },
+  { role: 'product', name: word('products?|items?|article|service|dish|model|treatment|tratamiento|productos?|articulos?|servicio|plato|modelo|prenda'), types: TEXT },
 ];
 
 /** Numbers that name something: an invoice, an order, a ticket. */

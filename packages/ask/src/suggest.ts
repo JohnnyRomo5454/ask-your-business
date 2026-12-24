@@ -30,9 +30,22 @@ const IDEAS: readonly Idea[] = [
   { en: 'How many sales are there?', es: '¿Cuántas ventas hay?', when: (facts) => facts.sales !== null },
 ];
 
+/** For a file of any other kind: what it counts, cut by each of its columns with a few names. */
+function fromNames(facts: Facts): Omit<Idea, 'when'>[] {
+  const known = new Set<string>(['product', 'category', 'customer', 'channel', 'supplier', 'hour']);
+  return facts.catalog.tables.flatMap((table) => {
+    const cuts = table.columns.filter((column) => column.values.length >= 2 && column.values.length <= 40 && !(table === facts.sales && known.has(column.role)));
+    const measure = table === facts.sales && table.mainAmount ? { en: 'Sales', es: 'Ventas' } : (() => {
+      const own = table.columns.find((column) => column.type === 'number' && column.role === 'number');
+      return own && !facts.sales ? { en: own.name, es: own.name } : null;
+    })();
+    return measure ? cuts.slice(0, 3).map((column) => ({ en: `${measure.en} by ${column.name.toLowerCase()}`, es: `${measure.es} por ${column.name.toLowerCase()}` })) : [];
+  });
+}
+
 export function ideas(catalog: Catalog, language: Language, read: (text: string, today: IsoDay) => Choice['plan'] | null, today: IsoDay): Choice[] {
   const facts = new Facts(catalog);
-  return IDEAS.filter((idea) => idea.when(facts)).flatMap((idea) => {
+  return [...IDEAS.filter((idea) => idea.when(facts)), ...fromNames(facts)].flatMap((idea) => {
     const plan = read(idea[language], today);
     return plan ? [{ label: idea[language], plan }] : [];
   });

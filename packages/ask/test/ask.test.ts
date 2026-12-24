@@ -85,6 +85,28 @@ describe('names that are also common words', () => {
   });
 });
 
+describe('files of other kinds', () => {
+  const gym = world([['Socio', 'Plan', 'Fecha de pago', 'Monto', 'Sede'], ['Ana Ríos', 'Mensual', '2026-05-02', '$30', 'Norte'], ['Luis Paz', 'Anual', '2026-05-12', '$300', 'Sur'], ['Eva Mora', 'Mensual', '2026-06-05', '$30', 'Sur']]);
+  const salon = world([['Date', 'Service', 'Stylist', 'Price', 'Tip', 'Duration'], ['2026-05-02', 'Haircut', 'Mia', '$40', '$5', '45'], ['2026-05-12', 'Color', 'Mia', '$120', '$20', '120'], ['2026-06-05', 'Beard trim', 'Leo', '$20', '$2', '15']]);
+  const hours = world([['Empleado', 'Fecha', 'Horas', 'Proyecto'], ['Ana', '2026-06-01', '8', 'Web'], ['Luis', '2026-06-01', '6', 'App'], ['Ana', '2026-06-02', '7', 'App']]);
+  it.each<[string, Catalog, string, string]>([
+    ['gym', gym, 'ingresos del plan anual', 'sum things.monto; where things.plan=Anual'],
+    ['gym', gym, '¿cuántos socios tengo?', 'count_distinct things.socio'],
+    ['gym', gym, 'ingresos por sede en mayo', 'sum things.monto; by things.sede; time things.fecha_de_pago 2026-05-01..2026-05-31'],
+    ['salon', salon, 'tips by stylist', 'sum things.tip; by things.stylist'],
+    ['salon', salon, 'average duration by service', 'average things.duration; by things.service'],
+    ['salon', salon, 'most expensive service', 'average things.price; by things.service; limit 1'],
+    ['salon', salon, 'who sells the most', 'sum things.price; by things.stylist; limit 1'],
+    ['hours', hours, 'horas por proyecto', 'sum things.horas; by things.proyecto'],
+    ['hours', hours, '¿quién trabajó más horas?', 'sum things.horas; by things.empleado; limit 1'],
+    ['hours', hours, 'ventas por mes', 'cannot missing'],
+  ])('%s', (_name, own, text, expected) => expect(briefReply(say(text, own, own === salon ? 'en' : 'es'))).toBe(expected));
+
+  it('get suggestions made with their own columns', () => {
+    expect(suggest(hours, 'es', '2026-06-15').map((choice) => choice.label)).toEqual(['Horas por empleado', 'Horas por proyecto']);
+  });
+});
+
 describe('names said by half', () => {
   const own = world([['Date', 'Customer', 'Total'], ['2026-05-02', 'Ines Vale', '$5.00'], ['2026-05-03', 'Ines Roble', '$7.00'], ['2026-05-03', 'Marlow Dental LLC', '$7.00']]);
   it('are enough when only one has it, and a question when two do', () => {

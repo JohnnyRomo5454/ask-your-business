@@ -1,4 +1,4 @@
-import type { Catalog, CatalogColumn, CatalogTable } from '@ayb/contracts';
+import type { Catalog, CatalogColumn, CatalogTable, Role } from '@ayb/contracts';
 import { LEXICON, LONGEST_PHRASE, type Concept, type Meaningful } from './lexicon.ts';
 
 export interface Place {
@@ -113,7 +113,7 @@ export function distance(a: string, b: string, limit: number): number {
 
 /** The only known word that is close enough. Two equally close are a doubt, and then there is no correction. */
 function correct(word: string, names: Names): string | null {
-  const limit = word.length >= 8 ? 2 : word.length >= 4 ? 1 : 0;
+  const limit = word.length >= 10 ? 2 : word.length >= 4 ? 1 : 0;
   if (limit === 0 || !/^\p{L}+$/u.test(word)) return null;
   let best: { known: string[]; edits: number } = { known: [], edits: limit + 1 };
   for (const known of names.words) {
@@ -146,6 +146,22 @@ export function scan(question: string, names: Names): { items: Item[]; words: st
 }
 
 type Bare = Item extends infer One ? (One extends Item ? Omit<One, 'text' | 'at'> : never) : never;
+/** The words of the grammar that also are the name of a column in many files, with what that column would be. */
+const SAME: Partial<Record<Concept, readonly Role[]>> = {
+  sales: ['amount', 'paid_amount'], cost: ['cost'], spend: ['amount', 'cost'], units: ['quantity'], hour: ['hour'], overall: ['amount'], orders: ['id'], invoices: ['id'], payments: ['id', 'payment_method'], tickets: ['id'], late: ['days_late'],
+  product: ['product'], customer: ['customer'], category: ['category'], project: ['project'], supplier: ['supplier'], channel: ['channel'], place: ['place'], person: ['person'], status: ['status'], reason: ['reason'], payment_method: ['payment_method'], due: ['due_date'], refund: ['amount'],
+  which: [], when: [], unit_day: ['date'], unit_week: ['date'], unit_month: ['date'], unit_quarter: ['date'], unit_year: ['date'],
+};
+
+/** "Tips" is a column in this file, and not a piece of advice. "Hours" may be the ones worked, and not the time of day. */
+function columnWins(places: readonly Place[], meaning: Meaningful): boolean {
+  if (meaning.kind === 'silent') return true;
+  if (meaning.kind !== 'concept') return false;
+  const same = SAME[meaning.id];
+  if (same?.length === 0) return false;
+  return !same || !places.some((place) => same.includes(place.column.role));
+}
+
 interface Found {
   readonly item: Bare;
   readonly length: number;
@@ -165,7 +181,7 @@ function longest(words: readonly string[], at: number, names: Names): Found | nu
     const matches = names.value(piece);
     if (matches.length > 0) return { item: { kind: 'value', matches, also: meaning }, length };
     const places = names.column(piece);
-    if (places.length > 0 && (!meaning || meaning.kind === 'silent' || length > 1 || (meaning.kind === 'concept' && meaning.id === 'foreign'))) return { item: { kind: 'column', places, also: meaning }, length };
+    if (places.length > 0 && (!meaning || length > 1 || columnWins(places, meaning))) return { item: { kind: 'column', places, also: meaning }, length };
     if (meaning) return { item: meaning, length };
   }
   const parts = names.part(first);
