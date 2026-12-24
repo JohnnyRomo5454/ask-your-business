@@ -4,6 +4,7 @@ import { sameNames } from './names.ts';
 import { meaningOf, rowOf } from './roles.ts';
 import { plain } from './words.ts';
 
+export { catalogOf } from './catalog.ts';
 export { applyMerges } from './names.ts';
 
 const MOST_MERGES = 12;

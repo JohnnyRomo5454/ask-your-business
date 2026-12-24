@@ -1,0 +1,301 @@
+import type { TimeRange } from '@ayb/contracts';
+import { addMonths, addPeriods, dayFrom, endOf, parseIso, relativeRange, startOf, toIso, toYmd, weekday, type Day, type DayRange, type Period, type WeekStart } from '@ayb/exact';
+import type { Concept } from './lexicon.ts';
+import type { Line } from './line.ts';
+
+const UNITS: Partial<Record<Concept, Period>> = { unit_day: 'day', unit_week: 'week', unit_month: 'month', unit_quarter: 'quarter', unit_year: 'year' };
+const WEEK_START: WeekStart = 1;
+
+/** A moment of the question, and every way to read it when there is more than one. */
+export interface Moment {
+  readonly readings: readonly TimeRange[];
+  /** Place of its first piece. */
+  readonly at: number;
+}
+export interface Times {
+  readonly moments: readonly Moment[];
+  /** "in the mornings", "on weekends", "on Tuesdays": understood, and the plan has no way to say it. */
+  readonly loose: 'weekday' | 'weekend' | 'part_of_day' | null;
+}
+
+export function daysOf(range: TimeRange, today: Day): DayRange {
+  if (range.kind === 'relative') return relativeRange(range, today, WEEK_START);
+  return { from: parseIso(range.from) ?? 0, to: parseIso(range.to) ?? 0 };
+}
+
+const absolute = (from: Day, to: Day): TimeRange => ({ kind: 'absolute', from: toIso(from), to: toIso(to) });
+const relative = (unit: Period, from: number, to: number): TimeRange => ({ kind: 'relative', unit, from, to });
+const whole = (day: Day, period: Period): TimeRange => absolute(startOf(day, period, WEEK_START), endOf(day, period, WEEK_START));
+
+/** "in May" is the month. "sales of May" can also be something called May. */
+export const saysMonth = (before: string | undefined): boolean => /^(?:in|en|since|desde|until|hasta|during|durante|last|this|between|entre|to|a|and|y)$/i.test(before ?? '');
+
+/** Finds the times of a question and marks their pieces as read. `known` is where the data starts and ends. */
+export class TimeReader {
+  readonly #line: Line;
+  readonly #today: Day;
+  readonly #known: DayRange;
+
+  constructor(line: Line, today: Day, known: DayRange | null) {
+    this.#line = line;
+    this.#today = today;
+    this.#known = known ?? { from: today, to: today };
+  }
+
+  read(): Times {
+    const moments: Moment[] = [];
+    let loose: Times['loose'] = null;
+    for (let i = 0; i < this.#line.items.length; i++) {
+      const found = this.#range(i) ?? this.#moment(i);
+      if (found) {
+        this.#line.use(...found.used);
+        if (found.readings.length > 0) moments.push({ readings: found.readings, at: i });
+        continue;
+      }
+      if (this.#line.is(i, 'weekend')) loose = 'weekend';
+      else if (this.#line.is(i, 'morning')) loose = 'part_of_day';
+      else if (this.#line.at(i)?.kind === 'weekday') loose = 'weekday';
+    }
+    return { moments, loose };
+  }
+
+  /** "from March to May", "since March", "before June". */
+  #range(i: number): Found | null {
+    const line = this.#line;
+    const ends = (first: number): { a: Found; b: Found; used: number[] } | null => {
+      const a = this.#moment(first);
+      if (!a) return null;
+      const link = Math.max(...a.used) + 1;
+      const joined = line.is(link, 'until', 'also') || line.at(link)?.kind === 'silent' ? link : null;
+      if (joined === null || !/^(?:to|until|till|through|and|y|a|al|hasta|up to)$/.test(line.items[joined]?.text.toLowerCase() ?? '')) return null;
+      const b = this.#moment(line.next(joined));
+      return b ? { a, b, used: [...a.used, joined, ...b.used] } : null;
+    };
+    const both = line.is(i, 'between', 'since') ? ends(line.next(i)) : /^(?:de|del)$/i.test(line.items[i]?.text ?? '') ? ends(i + 1) : null;
+    if (both) {
+      const used = [i, ...both.used];
+      // The latest end, and the latest start that comes before it: from November to February crosses the year.
+      const to = Math.max(...both.b.readings.map((reading) => daysOf(reading, this.#today).to));
+      const starts = both.a.readings.flatMap((reading) => [0, 12].map((back) => addMonths(daysOf(reading, this.#today).from, -back)));
+      const from = Math.max(...starts.filter((start) => start <= to));
+      return { readings: Number.isFinite(from) ? [absolute(from, to)] : [], used };
+    }
+    if (line.is(i, 'since', 'after', 'until')) {
+      const one = this.#moment(line.next(i));
+      if (!one || one.readings.length === 0) return null;
+      const used = [i, ...one.used];
+      const readings = one.readings.map((reading) => {
+        const days = daysOf(reading, this.#today);
+        const end = Math.max(this.#today, this.#known.to);
+        if (line.is(i, 'since')) return days.from <= end ? absolute(days.from, end) : reading;
+        if (line.is(i, 'after')) return days.to + 1 <= end ? absolute(days.to + 1, end) : reading;
+        // "before June" leaves June out, and "until June" does not.
+        const last = /^(?:before|antes)/.test(line.items[i]?.text.toLowerCase() ?? '') ? days.from - 1 : days.to;
+        return this.#known.from <= last ? absolute(this.#known.from, last) : reading;
+      });
+      return { readings, used };
+    }
+    return null;
+  }
+
+  #moment(i: number): Found | null {
+    const line = this.#line;
+    const item = line.at(i);
+    if (!item) return null;
+    const one = (reading: TimeRange, ...used: number[]): Found => ({ readings: [reading], used });
+    if (line.is(i, 'today')) return one(relative('day', 0, 0), i);
+    if (line.is(i, 'yesterday')) return one(relative('day', -1, -1), i);
+    if (line.is(i, 'before_yesterday')) return one(relative('day', -2, -2), i);
+    if (line.is(i, 'so_far')) {
+      // "so far this month", "year to date", "en lo que va del año".
+      const next = line.next(i);
+      const unit = this.#unit(next) ?? (/^(?:month|mtd)/.test(item.text) ? 'month' : /^(?:year|ytd)/.test(item.text) ? 'year' : null);
+      if (this.#unit(next) && unit) return one(relative(unit, 0, 0), i, next);
+      return /^(?:month|mtd|year|ytd)/.test(item.text) && unit ? one(relative(unit, 0, 0), i) : { readings: [], used: [i] };
+    }
+
+    const place = this.#calendar(i);
+    if (place) return place;
+
+    const n = this.#count(i);
+    const last = (at: number): boolean => line.is(at, 'last');
+    if (last(i) || line.is(i, 'this') || line.is(i, 'next') || line.is(i, 'hace')) {
+      const after = line.next(i, 1);
+      const many = this.#count(after);
+      const unit = this.#unit(many === null ? after : line.next(after, 1));
+      const used = many === null ? [i, after] : [i, after, line.next(after, 1)];
+      if (unit) {
+        if (line.is(i, 'hace')) return many === null ? null : one(relative(unit, -many, -many), ...used);
+        if (last(i)) return one(many === null ? relative(unit, -1, -1) : relative(unit, 1 - many, 0), ...used);
+        if (line.is(i, 'next')) return one(many === null ? relative(unit, 1, 1) : relative(unit, 1, many), ...used);
+        // "esta semana pasada" is the last one.
+        const tail = used.at(-1) ?? i;
+        if (many === null) return last(tail + 1) ? one(relative(unit, -1, -1), ...used, tail + 1) : one(relative(unit, 0, 0), ...used);
+      }
+      const named = line.at(after);
+      if (named?.kind === 'weekday' && !line.is(i, 'hace')) return one(this.#weekday(named.day, line.is(i, 'next')), i, after);
+      if (named?.kind === 'month') return this.#calendar(after, last(i)) && { ...(this.#calendar(after, last(i)) as Found), used: [i, ...(this.#calendar(after, last(i)) as Found).used] };
+      return null;
+    }
+    // "3 weeks ago", "el mes pasado", "la semana que viene", "los 3 meses anteriores"
+    const unitAt = n === null ? i : line.next(i, 1);
+    const unit = this.#unit(unitAt);
+    if (unit) {
+      const tail = unitAt + 1;
+      if (n !== null && line.is(tail, 'ago')) return one(relative(unit, -n, -n), i, unitAt, tail);
+      if (last(tail)) return one(n === null ? relative(unit, -1, -1) : relative(unit, 1 - n, 0), i, unitAt, tail);
+      if (n === null && line.is(tail, 'this')) return one(relative(unit, 0, 0), i, tail);
+      if (n === null && line.is(tail, 'next')) return one(relative(unit, 1, 1), i, tail);
+    }
+    if (item.kind === 'weekday' && last(i + 1)) return one(this.#weekday(item.day, false), i, i + 1);
+    return null;
+  }
+
+  /** Something with a place in the calendar: a day, a month, a quarter, a year. */
+  #calendar(i: number, lastYear = false): Found | null {
+    const line = this.#line;
+    const item = line.at(i);
+    if (!item) return null;
+    if (item.kind === 'iso') {
+      const day = parseIso(item.day);
+      return day === null ? null : { readings: [absolute(day, day)], used: [i] };
+    }
+    if (item.kind === 'slashed') {
+      const read = (month: number, day: number): Day | null => (item.year === null ? this.#nearest((year) => dayFrom(year, month, day)) : dayFrom(item.year, month, day));
+      const days = [...new Set([read(item.first, item.second), read(item.second, item.first)])].filter((day) => day !== null);
+      return days.length > 0 ? { readings: days.map((day) => absolute(day, day)), used: [i] } : null;
+    }
+    // "5 de marzo", "March 5", "marzo", "March 2026", "marzo del año pasado"
+    const before = item.kind === 'number' ? this.#dayNumber(i) : null;
+    const monthAt = before === null ? i : line.next(i, 2);
+    const month = line.at(monthAt) ?? null;
+    const named = month?.kind === 'month' ? month.month : (month?.kind === 'value' || month?.kind === 'column') && month.also?.kind === 'month' ? month.also.month : null;
+    if (named !== null) {
+      const used = before === null ? [i] : [i, monthAt];
+      const day = before ?? this.#dayNumber(monthAt + 1);
+      if (before === null && day !== null) used.push(monthAt + 1);
+      const year = this.#yearAfter(monthAt + (used.includes(monthAt + 1) ? 1 : 0));
+      // A month that is also a name of the file is only a month when the sentence says so.
+      if (month?.kind === 'value' && day === null && !year && !lastYear && !saysMonth(line.items[i - 1]?.text)) return null;
+      if (year) used.push(...year.used);
+      const make = (one: number): TimeRange | null => {
+        const start = dayFrom(one, named, day ?? 1);
+        return start === null ? null : day === null ? whole(start, 'month') : absolute(start, start);
+      };
+      if (year) return found([make(year.year)], used);
+      if (lastYear) return found([make(toYmd(this.#today).year - 1)], used);
+      return found(this.#recent((one) => make(one)), used);
+    }
+    const quarter = this.#quarter(i);
+    if (quarter) {
+      const year = this.#yearAfter(Math.max(...quarter.used));
+      const used = [...quarter.used, ...(year?.used ?? [])];
+      const make = (one: number): TimeRange => {
+        const start = dayFrom(one, quarter.months * (quarter.index - 1) + 1, 1) ?? 0;
+        return absolute(start, addMonths(start, quarter.months) - 1);
+      };
+      return found(year ? [make(year.year)] : this.#recent(make), used);
+    }
+    const year = this.#year(i);
+    return year === null ? null : { readings: [whole(dayFrom(year, 1, 1) ?? 0, 'year')], used: [i] };
+  }
+
+  /** Without a year, every one inside the data that is not in the future; and if there is none, the nearest. */
+  #recent(make: (year: number) => TimeRange | null): (TimeRange | null)[] {
+    const [first, last] = [toYmd(this.#known.from).year, toYmd(Math.min(this.#known.to, this.#today)).year];
+    const inside: TimeRange[] = [];
+    for (let year = last; year >= first; year--) {
+      const range = make(year);
+      if (!range) continue;
+      const days = daysOf(range, this.#today);
+      if (days.from <= Math.min(this.#known.to, this.#today) && days.to >= this.#known.from) inside.push(range);
+    }
+    if (inside.length > 0) return inside.slice(0, 3);
+    const now = toYmd(this.#today).year;
+    const [thisYear, yearBefore] = [make(now), make(now - 1)];
+    return [thisYear && daysOf(thisYear, this.#today).from <= this.#today ? thisYear : yearBefore];
+  }
+
+  #nearest(make: (year: number) => Day | null): Day | null {
+    const year = toYmd(this.#today).year;
+    const day = make(year);
+    return day !== null && day <= this.#today ? day : make(year - 1);
+  }
+
+  #weekday(day: number, next: boolean): TimeRange {
+    const back = (weekday(this.#today) - day + 7) % 7 || 7;
+    const when = next ? addPeriods(this.#today, 'day', 7 - (back % 7)) : this.#today - back;
+    return absolute(when, when);
+  }
+
+  #unit(i: number): Period | null {
+    const item = this.#line.at(i);
+    return item?.kind === 'concept' ? (UNITS[item.id] ?? null) : null;
+  }
+
+  /** A small whole number, in digits or in words. */
+  #count(i: number): number | null {
+    const item = this.#line.at(i);
+    return item?.kind === 'number' && /^\d{1,3}$/.test(item.digits) && item.digits !== '0' ? Number(item.digits) : null;
+  }
+
+  #dayNumber(i: number): number | null {
+    const item = this.#line.at(i);
+    const match = item?.kind === 'number' ? /^(\d{1,2})(?:st|nd|rd|th)?$/.exec(item.digits) : null;
+    const day = match ? Number(match[1]) : this.#line.is(i, 'first') ? 1 : 0;
+    return day >= 1 && day <= 31 ? day : null;
+  }
+
+  #year(i: number): number | null {
+    const item = this.#line.at(i);
+    return item?.kind === 'number' && /^(?:19|20)\d{2}$/.test(item.digits) ? Number(item.digits) : null;
+  }
+
+  /** The year after a month: "March 2025", "marzo de 2025", "March last year", "marzo del año pasado". */
+  #yearAfter(i: number): { year: number; used: number[] } | null {
+    const line = this.#line;
+    const at = line.next(i, 2);
+    const year = this.#year(at);
+    if (year !== null) return { year, used: [at] };
+    const now = toYmd(this.#today).year;
+    const pair = (a: number, b: number): { year: number; used: number[] } | null => {
+      if (this.#unit(b) !== 'year') return null;
+      return line.is(a, 'last') ? { year: now - 1, used: [a, b] } : line.is(a, 'this') ? { year: now, used: [a, b] } : null;
+    };
+    return pair(at, at + 1) ?? pair(at + 1, at);
+  }
+
+  #quarter(i: number): { index: number; months: number; used: number[] } | null {
+    const line = this.#line;
+    const item = line.at(i);
+    if (item?.kind === 'quarter') return { index: item.quarter, months: 3, used: [i] };
+    const index = line.is(i, 'first') ? 1 : line.is(i, 'second') ? 2 : line.is(i, 'third') ? 3 : line.is(i, 'fourth') ? 4 : 0;
+    if (index === 0) return null;
+    if (line.is(i + 1, 'unit_quarter')) return { index, months: 3, used: [i, i + 1] };
+    return line.is(i + 1, 'unit_half') && index <= 2 ? { index, months: 6, used: [i, i + 1] } : null;
+  }
+}
+
+interface Found {
+  readonly readings: readonly TimeRange[];
+  readonly used: number[];
+}
+
+function found(readings: readonly (TimeRange | null)[], used: number[]): Found | null {
+  const real = readings.filter((reading) => reading !== null);
+  return real.length > 0 ? { readings: real, used } : null;
+}
+
+/** How a second time relates with the first: the one just before, the same one a year ago, or neither. */
+export function relation(now: TimeRange, other: TimeRange, today: Day): 'previous_period' | 'year_before' | null {
+  const [a, b] = [daysOf(now, today), daysOf(other, today)];
+  const months = startOf(a.from, 'month', 1) === a.from && endOf(a.to, 'month', 1) === a.to;
+  if (!months) {
+    const length = a.to - a.from + 1;
+    return b.to === a.from - 1 && b.to - b.from + 1 === length ? 'previous_period' : b.from === addMonths(a.from, -12) && b.to === addMonths(a.to, -12) ? 'year_before' : null;
+  }
+  let count = 1;
+  while (addMonths(a.from, count) <= a.to) count++;
+  const same = (back: number): boolean => b.from === addMonths(a.from, -back) && b.to === addMonths(a.to + 1, -back) - 1;
+  return same(count) ? 'previous_period' : same(12) ? 'year_before' : null;
+}

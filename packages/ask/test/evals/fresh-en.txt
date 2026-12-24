@@ -1,0 +1,33 @@
+# Slow Cloud Café
+cafe: what were our takings last month => sum total; time date month -1..-1
+cafe: > and the month before that? => sum total; time date month -2..-2
+cafe: How many lattes went out the door in November? => sum qty; where product=Latte; time date 2026-11-01..2026-11-30
+cafe: top 3 products by profit => (sum total - sum cost); by product; limit 3
+cafe: whats the margin on avacado toast => (sum total - sum cost) / sum total; where product=Avocado toast
+cafe: break sales down by hour => sum total; by hour
+cafe: cash sales since September => sum total; where pay=Cash; time date 2026-09-01..2026-12-13
+cafe: latte and cappuccino sales, month by month => sum total; by date:month; where product=Cappuccino|Latte
+cafe: Which product dropped the most last week compared to the week before? => sum total; by product; time date week -1..-1; vs previous_period; sort change asc; limit 1
+cafe: so how much did I make in October => ask {sum total; time date 2026-10-01..2026-10-31} {(sum total - sum cost); time date 2026-10-01..2026-10-31}
+cafe: what percentage of our sales is paid by card? => cannot not_supported
+# Tres Vigas
+builder: who owes us the most money right now => (sum inv.amount - sum pay.amount); by inv.client; limit 1
+builder: show me the invoices that are overdue => count inv; where inv.status=Overdue
+builder: How much have we spent on labor since June? => sum exp.amount; where exp.category=Labor; time exp.date 2026-06-01..2026-12-13
+builder: which project left us the least profit => (sum inv.amount - sum exp.amount); by proj.project; sort value asc; limit 1
+builder: total we paid Copperline Wood last week => sum exp.amount; where exp.supplier=Copperline Wood; time exp.date week -1..-1
+builder: money received by check in the third quarter => sum pay.amount; where pay.method=Check; time pay.date 2026-07-01..2026-09-30
+builder: Which client takes the longest to pay? => average inv.late; by inv.client; limit 1
+builder: our 4 biggest suppliers by spending => sum exp.amount; by exp.supplier; limit 4
+builder: invoices by client => ask {count inv; by inv.client} {sum inv.amount; by inv.client}
+builder: how much are we going to collect in January? => cannot prediction
+# Little Thistle
+shop: how many orders came from the newsletter last week => count ord; where ord.channel=Newsletter; time ord.date week -1..-1
+shop: > and from the street fair? => count ord; where ord.channel=Street fair; time ord.date week -1..-1
+shop: Return rate for each product => count ret / count ord; by ord.product
+shop: which city brings in the most sales? => sum ord.total; by cus.city; limit 1
+shop: best customers, not counting Hotel Miralago => sum ord.total; by ord.customer; where not ord.customer=Hotel Miralago; limit 5
+shop: average order value per channel => average ord.total; by ord.channel
+shop: how much did we refund in the last 90 days => sum ret.refund; time ret.date day -89..0
+shop: Should I stop selling the linen apron? => cannot advice
+shop: total sales in 2023 => cannot out_of_range

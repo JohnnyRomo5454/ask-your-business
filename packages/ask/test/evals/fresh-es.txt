@@ -1,0 +1,33 @@
+# Café Nube Lenta
+cafe: che, cuánto vendimos ayer => sum total; time date day -1..-1
+cafe: ¿Qué día de la semana es el más flojo? => sum total; by date:weekday; sort value asc; limit 1
+cafe: cuantos jugos de naranaja se vendieron en agosto => sum qty; where product=Jugo de naranja; time date 2026-08-01..2026-08-31
+cafe: ganancia mes a mes => (sum total - sum cost); by date:month
+cafe: ¿vendimos más este mes que el mes pasado? => sum total; time date month 0..0; vs previous_period
+cafe: cuántas ventas pasaron de 20 dólares => count sales; where total 20.01..
+cafe: los 3 productos con peor margen => (sum total - sum cost) / sum total; by product; sort value asc; limit 3
+cafe: ¿Cuál es el producto que más se vende? => ask {sum total; by product; limit 1} {sum qty; by product; limit 1}
+cafe: cuál ha sido el mejor día => ask {sum total; by date:weekday; sort value desc; limit 1} {sum total; by date:day; sort value desc; limit 1}
+cafe: cuánto se vendió en diciembre => ask {sum total; time date 2026-12-01..2026-12-31} {sum total; time date 2025-12-01..2025-12-31}
+# Tres Vigas
+builder: cuánta plata nos deben => (sum inv.amount - sum pay.amount)
+builder: > ¿y solo Marlowe Dental? => (sum inv.amount - sum pay.amount); where inv.client=Marlowe Dental LLC
+builder: dame las facturas que siguen sin pagar => count inv; where not inv.status=Pagada
+builder: ¿En qué obra hemos gastado más este año? => sum exp.amount; by exp.project; time exp.date year 0..0; limit 1
+builder: cuánto le metimos a materiales en el segundo trimestre => sum exp.amount; where exp.category=Materiales; time exp.date 2026-04-01..2026-06-30
+builder: cuanta lana nos han pagado por transferencia en los ultimos 30 dias => sum pay.amount; where pay.method=Transferencia; time pay.date day -29..0
+builder: cuánto se le facturó a cada cliente desde julio => sum inv.amount; by inv.client; time inv.date 2026-07-01..2026-12-13
+builder: ¿cuántas facturas tienen fecha de vencimiento en noviembre? => count inv; time inv.due 2026-11-01..2026-11-30
+builder: anota un pago de 500 dólares de Tamsin Orwell => cannot order
+builder: ¿Por qué subieron tanto los gastos? => cannot why
+# Tienda Cardo Chico
+shop: mis mejores clientes => sum ord.total; by ord.customer; limit 5
+shop: cuántas tazas de cerámica salieron en noviembre => sum ord.qty; where ord.product=Taza de cerámica; time ord.date 2026-11-01..2026-11-30
+shop: ventas por canal sin contar la feria => sum ord.total; by ord.channel; where not ord.channel=Feria
+shop: ¿Cuántas devoluciones hubo por talla equivocada? => count ret; where ret.reason=Talla equivocada
+shop: qué producto cayó más este mes comparado con el anterior => sum ord.total; by ord.product; time ord.date month 0..0; vs previous_period; sort change asc; limit 1
+shop: valor promedio de los pedidos del boletín => average ord.total; where ord.channel=Boletín
+shop: cuántos clientes tenemos en Puerto Lirio => count cus; where cus.city=Puerto Lirio
+shop: > ¿y en Fennwick? => count cus; where cus.city=Fennwick
+shop: ventas semana por semana desde octubre => sum ord.total; by ord.date:week; time ord.date 2026-10-01..2026-12-13
+shop: ¿cuánto gastamos en envíos? => cannot missing

@@ -1,0 +1,124 @@
+import { Catalog, Reply, type Language } from '@ayb/contracts';
+import { catalogOf, understand } from '@ayb/meaning';
+import { SAMPLE_IDS } from '@ayb/samples';
+import { readFile } from '@ayb/table';
+import { writeCsv } from '@ayb/writer';
+import { describe, expect, it } from 'vitest';
+import { answerWithRules, rulesPlanner, suggest } from '../src/index.ts';
+import { distance } from '../src/scan.ts';
+import { brief, briefReply } from './brief.ts';
+import { readCases, score } from './evals/read.ts';
+import { ask, catalog, TODAY } from './worlds.ts';
+
+describe('the 300 questions', () => {
+  it.each(['en', 'es'] as const)('in %s: nothing wrong is said with confidence', (language) => {
+    const cases = readCases(language, language);
+    expect(cases.length).toBeGreaterThanOrEqual(150);
+    const result = score(cases, (one, previous) => ask(one.world, language, one.text, previous), briefReply);
+    expect(result.wrong.map((one) => `${one.case.line} ${one.case.text}: ${one.got}`)).toEqual([]);
+    expect(result.confident).toBe(0);
+    expect(result.exact / result.answerable).toBeGreaterThanOrEqual(0.95);
+    expect(result.refusable).toBeGreaterThanOrEqual(30);
+  });
+});
+
+/** A small file made for one doubt. */
+function world(rows: string[][]): Catalog {
+  const outcome = readFile(writeCsv(rows), 'things.csv');
+  if (!outcome.ok) throw new Error(outcome.problem);
+  return Catalog.parse(catalogOf(outcome.data, understand(outcome.data)));
+}
+const say = (text: string, own: Catalog, language: Language = 'en') => answerWithRules({ text, language, catalog: own, today: '2026-06-15', previous: null });
+
+describe('names that are also common words', () => {
+  const own = world([['Date', 'Product', 'Customer', 'Quantity', 'Total'], ['2026-05-02', 'Mayo', 'Rosa', '2', '$5.00'], ['2026-05-03', 'Rosa', 'Total', '1', '$7.00'], ['2026-06-03', 'May', 'Abril', '1', '$9.00'], ['2026-06-04', 'Paid', 'Best', '3', '$2.00']]);
+
+  it('asks whether Mayo is the month or the product', () => {
+    const reply = say('ventas de mayo', own, 'es');
+    expect(briefReply(reply)).toBe('ask {sum things.total; time things.date 2026-05-01..2026-05-31} {sum things.total; where things.product=Mayo}');
+    expect(reply.kind === 'clarify' && reply.choices.map((choice) => choice.label)).toEqual(['El mes: mayo de 2026', 'Producto: Mayo']);
+  });
+  it('takes the month when the sentence says so', () => {
+    expect(briefReply(say('¿Cuánto vendí en mayo?', own, 'es'))).toBe('sum things.total; time things.date 2026-05-01..2026-05-31');
+  });
+  it('asks which Rosa', () => {
+    const reply = say('sales of Rosa', own);
+    expect(briefReply(reply)).toMatch(/^ask \{.*product=Rosa\} \{.*customer=Rosa\}$/);
+  });
+  it('knows that "total sales" is not a customer, and that "sales of Total" is', () => {
+    expect(briefReply(say('total sales', own))).toBe('sum things.total');
+    expect(briefReply(say('sales of Total', own))).toBe('sum things.total; where things.customer=Total');
+    expect(briefReply(say('sales of "Best"', own))).toBe('sum things.total; where things.customer=Best');
+  });
+});
+
+describe('names said by half', () => {
+  const own = world([['Date', 'Customer', 'Total'], ['2026-05-02', 'Ines Vale', '$5.00'], ['2026-05-03', 'Ines Roble', '$7.00'], ['2026-05-03', 'Marlow Dental LLC', '$7.00']]);
+  it('are enough when only one has it, and a question when two do', () => {
+    expect(briefReply(say('sales to marlow', own))).toBe('sum things.total; where things.customer=Marlow Dental LLC');
+    expect(briefReply(say('sales to Ines', own))).toBe('ask {sum things.total; where things.customer=Ines Roble} {sum things.total; where things.customer=Ines Vale}');
+  });
+});
+
+describe('languages', () => {
+  it('answers in the language of the question, also when it changes in the middle', () => {
+    const own = catalog('cafe', 'es');
+    const next = (text: string, language: Language, before: Reply | null) => answerWithRules({ text, language, catalog: own, today: TODAY, previous: before?.kind === 'plan' ? before.plan : null });
+    const first = next('¿Cuánto vendí en marzo?', 'es', null);
+    const second = next('and how much in April?', 'es', first);
+    const third = next('¿y por producto?', 'en', second);
+    expect([first.language, second.language, third.language]).toEqual(['es', 'en', 'es']);
+    expect(briefReply(third)).toBe('sum total; by product; time date 2026-04-01..2026-04-30');
+  });
+  it('keeps the one of the screen when the words do not tell', () => {
+    expect([ask('cafe', 'en', 'latte').language, ask('cafe', 'es', 'latte').language]).toEqual(['en', 'es']);
+  });
+  it('understands both languages over the same file', () => {
+    expect(briefReply(ask('shop', 'en', 'ventas por ciudad el mes pasado'))).toBe('sum ord.total; by cus.city; time ord.date month -1..-1');
+    expect(briefReply(ask('shop', 'es', 'sales by city last month'))).toBe('sum ord.total; by cus.city; time ord.date month -1..-1');
+  });
+});
+
+describe('what the person gets back', () => {
+  it('always has the shape of a reply, and never more than three choices', () => {
+    for (const language of ['en', 'es'] as const) {
+      for (const one of readCases(language, language)) expect(Reply.safeParse(ask(one.world, language, one.text)).error).toBeUndefined();
+    }
+  });
+  it('a "no" names the thing, and offers two questions that do have an answer', () => {
+    const reply = ask('cafe', 'en', 'how many unicorns did we sell');
+    expect(reply).toMatchObject({ kind: 'cannot', reason: 'unknown_word', text: 'I do not know what “unicorns” is in your file.' });
+    expect(reply.kind === 'cannot' && reply.choices).toHaveLength(2);
+  });
+  it('says from when to when the file goes', () => {
+    const reply = ask('cafe', 'es', 'ventas de 2019');
+    expect(reply.kind === 'cannot' && reply.text).toBe('Tu archivo va del 1 de diciembre de 2025 al 13 de diciembre de 2026. Fuera de eso no hay nada.');
+  });
+  it('never throws, whatever it is', async () => {
+    for (const text of ['', ' ', '???', '%', '$', '"', '""', '"latte', "'; DROP TABLE", '1/2/3/4', '99/99/9999', '2026-02-31', 'x'.repeat(500), 'by by by', 'top', 'last', 'between and', 'vs', '👍', 'من هو أفضل عميل', 'sales '.repeat(80), 'top 0 products', 'sales over $', 'last 999 years', 'hace 0 días', '__proto__', 'constructor by month']) {
+      for (const id of SAMPLE_IDS) {
+        const reply = await rulesPlanner.plan({ text, language: 'en', catalog: catalog(id, 'en'), today: TODAY, previous: null });
+        expect(Reply.safeParse(reply).error).toBeUndefined();
+      }
+    }
+  });
+});
+
+describe('suggested questions', () => {
+  it.each(SAMPLE_IDS.flatMap((id) => (['en', 'es'] as const).map((language) => [id, language] as const)))('%s in %s: at least six, and each one means what it says', (id, language) => {
+    const own = catalog(id, language);
+    const choices = suggest(own, language, TODAY);
+    expect(choices.length).toBeGreaterThanOrEqual(6);
+    for (const { label, plan } of choices) expect(briefReply(ask(id, language, label))).toBe(brief(plan));
+  });
+  it('do not promise what the file does not have', () => {
+    const own = world([['Name', 'City'], ['Ana', 'Lima'], ['Luis', 'Quito']]);
+    expect(suggest(own, 'en', TODAY)).toEqual([]);
+  });
+});
+
+describe('distance', () => {
+  it('counts two letters in the wrong order as one mistake', () => {
+    expect([distance('gastso', 'gastos', 2), distance('latte', 'latte', 2), distance('lat', 'latte', 2), distance('abc', 'abcde', 1)]).toEqual([1, 0, 2, 2]);
+  });
+});

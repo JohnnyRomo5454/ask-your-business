@@ -1,0 +1,4 @@
+import { it } from 'vitest'; import { readFileSync } from 'node:fs'; import { ask, catalog, TODAY } from '../packages/ask/test/worlds.ts'; import { briefReply } from '../packages/ask/test/brief.ts'; import { suggest } from '../packages/ask/src/index.ts';
+it('x',()=>{ for (const [id,l] of [['cafe','en'],['cafe','es'],['builder','en'],['builder','es'],['shop','en'],['shop','es']] as const) if(process.env.SUG) console.log('##',id,l,suggest(catalog(id,l),l,TODAY).map(c=>c.label).join(' | '));
+ let prev=null as ReturnType<typeof ask>|null;
+ for (const line of readFileSync('/tmp/q.txt','utf8').split('\n')) { const m=/^(c|b|s)(en|es) (>?)(.*)$/.exec(line); if(!m) continue; const id=({c:'cafe',b:'builder',s:'shop'} as const)[m[1] as 'c']; const r=ask(id,m[2] as 'en',m[4]!,m[3]?prev:null); if(r.kind==='plan') prev=r; console.log('##',line,'\n     =>',briefReply(r), r.kind==='cannot'?'« '+r.text+' »':''); } });
