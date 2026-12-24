@@ -86,7 +86,7 @@ export const IssueCode = z.enum([
   'hidden_rows_included', 'hidden_columns_included', 'hidden_sheet_included', 'merged_cells',
   // what a cell is
   'encoding_assumed', 'spaces_removed', 'value_not_read', 'error_cell', 'formula_without_value',
-  'number_style_used', 'number_style_unclear', 'two_digit_year', 'currencies_mixed', 'currency_partly_missing', 'currency_from_column',
+  'number_style_used', 'number_style_unclear', 'dash_is_zero', 'two_digit_year', 'currencies_mixed', 'currency_partly_missing', 'currency_from_column',
   'date_order_used', 'date_order_unclear', 'dates_maybe_swapped', 'date_not_possible', 'time_of_day_kept', 'duplicate_rows', 'names_merged',
 ]);
 export type IssueCode = z.infer<typeof IssueCode>;

@@ -1,6 +1,6 @@
 import { parseDecimal, rescale, toIso } from '@ayb/exact';
 import type { Column, IssueCode, Issue } from '@ayb/contracts';
-import { CODES } from './currency.ts';
+import { CODES, splitCurrency } from './currency.ts';
 import type { RawCell } from './raw.ts';
 import { fromExcel, isPlaceholder, plainWords, readBoolean, readDate, readNumber, shift, type DateRead, type NumberRead } from './values.ts';
 
@@ -30,6 +30,8 @@ export function clock(minutes: number): string {
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
+const ZERO_DASH = { dot: '0', comma: '0', percent: false };
+
 /** Reads cells, remembering the texts already seen: in a real column most of them repeat. */
 export function reader(): (raw: RawCell) => Reading | null {
   const known = new Map<string, Reading | null>();
@@ -39,8 +41,10 @@ export function reader(): (raw: RawCell) => Reading | null {
       const seen = known.get(raw);
       if (seen !== undefined) return seen;
       const text = raw.trim();
+      // "$ -" is how the accounting format of Excel writes zero.
+      const zero = /^(?:[$€£]\s*-|-\s*[$€£])$/.test(text) ? { ...ZERO_DASH, currency: splitCurrency(text)?.currency ?? null } : null;
       const reading = text === '' ? null : {
-        raw, text, number: readNumber(text), date: readDate(text), boolean: readBoolean(text), placeholder: isPlaceholder(text),
+        raw, text, number: zero ?? readNumber(text), date: readDate(text), boolean: readBoolean(text), placeholder: isPlaceholder(text),
       };
       known.set(raw, reading);
       return reading;
@@ -322,6 +326,7 @@ function typeNumbers(input: Input): Typed {
   const unread: Record<string, string> = {};
   const lost = new Tally();
   const styled = new Tally();
+  const dashes = new Tally();
   const values = readings.map((reading, i) => {
     if (!reading) return null;
     const { number } = reading;
@@ -333,6 +338,7 @@ function typeNumbers(input: Input): Typed {
       if (!isBroken(reading)) lost.add(row, reading.text);
       return null;
     }
+    if (!/\d/.test(reading.text)) dashes.add(row, reading.text);
     if (isWord(reading) && (number.dot === null || (number.comma !== null && number.dot !== number.comma))) styled.add(row, reading.text);
     return { value, number, row, text: reading.text };
   });
@@ -347,6 +353,7 @@ function typeNumbers(input: Input): Typed {
     values[i] = null;
   });
   lost.report(note, 'value_not_read', 'left_out');
+  dashes.report(note, 'dash_is_zero', 'changed', '0');
   styled.report(note, 'number_style_used', 'changed', style === 'comma' || evidence.comma ? 'comma' : 'dot');
 
   // 15 % written as text is 0.15. Excel already keeps it like that.

@@ -1,3 +1,4 @@
+import { toIso } from '@ayb/exact';
 import type { RawCell, RawRow } from './raw.ts';
 import { plainWords, readDate, readNumber } from './values.ts';
 
@@ -21,7 +22,9 @@ function isValue(cell: RawCell): boolean {
   if (typeof cell !== 'string') return true;
   return readNumber(cell) !== null || readDate(cell) !== null;
 }
+/** A year or a month, that can also be the name of a column. */
 const isYear = (cell: RawCell): boolean => {
+  if (cell !== null && typeof cell === 'object' && cell.kind === 'date') return true;
   const text = typeof cell === 'string' ? cell : cell && typeof cell === 'object' && cell.kind === 'number' ? cell.text : '';
   return /^(19|20)\d{2}$/.test(text);
 };
@@ -161,12 +164,13 @@ export function findTables(rows: readonly RawRow[]): FoundTable[] {
     const totals: RawRow[] = [];
     const notes: RawRow[] = [];
     const repeatedHeaders: RawRow[] = [];
+    // After the last full row, and with a blank one between them: what is written there is not data.
     let blankBefore = false;
     let tail = body.length;
     while (tail > 0 && filledCells(body[tail - 1] as RawRow) === 1 && typical >= 2) tail--;
     body.forEach((row, i) => {
       const previous = body[i - 1]?.number ?? row.number - 1;
-      if (row.number - previous > 1) blankBefore = true;
+      if (i >= tail && row.number - previous > 1) blankBefore = true;
       const filled = filledCells(row);
       const text = firstText(row);
       const words = text === null ? null : plainWords(text).replace(/[.]+$/, '');
@@ -178,7 +182,7 @@ export function findTables(rows: readonly RawRow[]): FoundTable[] {
       }
       const label = text?.trim() ?? '';
       const total = words === null
-        ? i === body.length - 1 && body.length > 2 && emptier && row.cells.some((cell) => quantities(cell).length > 0) && row.cells.every((cell) => cell === null || quantities(cell).length > 0) && sums.matches(i)
+        ? i > 1 && emptier && row.cells.some((cell) => quantities(cell).length > 0) && row.cells.every((cell) => cell === null || quantities(cell).length > 0) && sums.matches(i)
         : TOTAL_WORD.test(words)
           ? (emptier && filled > 1) || sums.matches(i)
           : TOTAL_PHRASE.test(words) && emptier && sums.matches(i);
@@ -189,7 +193,7 @@ export function findTables(rows: readonly RawRow[]): FoundTable[] {
         return;
       }
       const alone = filled === 1 && text !== null && typical >= 2;
-      if (alone && ((i >= tail && (blankBefore || typical >= 3)) || label.length > 40 || /^(?:\*|notes?\b|notas?\b|nb\b|source|fuente)/i.test(label))) {
+      if (alone && ((i >= tail && blankBefore) || label.length > 40 || /^(?:\*|notes?\b|notas?\b|nb\b|source|fuente)/i.test(label))) {
         notes.push(row);
         skipped.add(row);
       }
@@ -216,5 +220,6 @@ function headerName(cell: RawCell): string | null {
   if (typeof cell === 'string') return cell;
   if (typeof cell === 'boolean') return String(cell);
   if (cell.kind === 'number' || cell.kind === 'error') return cell.text;
+  if (cell.kind === 'date') return toIso(cell.day).replace(/-01$/, '');
   return null;
 }

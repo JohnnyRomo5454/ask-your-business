@@ -54,7 +54,11 @@ export const FIXTURES: Fixture[] = [
   { name: 'repeated, empty and spaced headers', file: 'a.csv', bytes: csv(' Item |Total|Total||Unit  price\nLatte|4|5|hot|2'),
     tables: ['a@1 rows=1 | item:text total:number/0 total_2:number/0 d:text unit_price:number/0'], issues: ['header_cleaned:changed:1', 'header_repeated:changed:1', 'header_missing:changed:1', 'header_cleaned:changed:1'] },
   { name: 'rows longer than the header', file: 'a.csv', bytes: csv('Item|Total\nLatte|4|refunded\nTea|3'), tables: ['a@1 rows=2 | item:text total:number/0 c:text'], issues: ['header_missing:changed:1'], cells: [['c', 2, 'refunded'], ['c', 3, null]] },
+  { name: 'a last customer with only a name is not a note', file: 'a.csv', bytes: csv('Name|Email|City\nAna|a@luna.test|Lima\nLuis||'), tables: ['a@1 rows=2 | name:text email:text city:text'], issues: [], cells: [['name', 3, 'Luis']] },
+  { name: 'subtotals without a name in the middle', file: 'a.csv', bytes: csv('Item|Qty|Total\nA|1|5\nB|2|6\n||11\nC|1|4\nD|1|3\n||7'), tables: ['a@1 rows=4 | item:text qty:number/0 total:number/0'], issues: ['total_skipped:left_out:4,7'] },
+  { name: 'months of Excel as headers', file: 'a.xlsx', bytes: xlsx([['Item', day(46023, 'mmm-yy'), day(46054, 'mmm-yy')], ['A', n('1'), n('2')], ['B', n('3'), n('4')]]), tables: ['sheet1@1 rows=2 | item:text 2026_01:number/0 2026_02:number/0'], issues: [] },
   // ---- numbers and money
+  { name: 'the zero of the accounting format', file: 'a.csv', bytes: csv('Item|Total\nA|$ -\nB|$ 1,000.00\nC|$ (5.00)'), tables: ['a@1 rows=3 | item:text total:money/2/$'], issues: ['dash_is_zero:changed:2'], cells: [['total', 2, '0.00'], ['total', 4, '-5.00']] },
   { name: 'money with a word in the middle', file: 'a.csv', bytes: csv('Item|Total\nA|$4.50\nB|pendiente\nC|$1,200.00\nD|($120)'),
     tables: ['a@1 rows=4 | item:text total:money/2/$'], issues: ['value_not_read:left_out:3'], cells: [['total', 2, '4.50'], ['total', 3, null], ['total', 4, '1200.00'], ['total', 5, '-120.00']] },
   { name: 'two currencies in one column', file: 'a.csv', bytes: csv('Item|Total\nA|US$ 4.50\nB|€3\nC|CAD 5'), tables: ['a@1 rows=3 | item:text total:money/2/mixed'], issues: ['currencies_mixed:kept:2,3,4'], cells: [['total', 3, '3.00']] },

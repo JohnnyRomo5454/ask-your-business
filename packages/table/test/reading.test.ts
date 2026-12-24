@@ -127,7 +127,7 @@ describe('writing and reading gives the same', () => {
 
 describe('nothing changes or disappears in silence', () => {
   const cell = fc.oneof(
-    { weight: 6, arbitrary: fc.constantFrom('4.50', '1,200.00', '$3', '12', '-7', '(8.25)', '15%', '3/4/2026', '25/12/2025', '2026-01-05', 'Latte', 'Ana', 'yes', 'no') },
+    { weight: 6, arbitrary: fc.constantFrom('4.50', '1,200.00', '$3', '12', '-7', '(8.25)', '$ -', '15%', '3/4/2026', '25/12/2025', '2026-01-05', 'Latte', 'Ana', 'yes', 'no') },
     { weight: 2, arbitrary: fc.constantFrom('', ' ', 'n/a', 'pending', '-', '  Tea ', '1.234,5', '31/02/2026', '€5', '007', 'Total', '1.234', '=1+1', 'TOTAL 12') },
   );
   it('every cell comes out equal, or an issue names its row', async () => {
