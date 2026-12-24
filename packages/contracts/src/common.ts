@@ -15,7 +15,8 @@ export function tableOf(ref: ColumnRef): TableId {
 export const Currency = z.string().regex(/^[A-Z]{3}$|^\$$/, 'An ISO code, or "$" when the file does not say which dollar or peso');
 export type Currency = z.infer<typeof Currency>;
 
-export const IsoDay = z.iso.date();
+/** From year 1000 on: the same days that `parseIso` reads. */
+export const IsoDay = z.iso.date().refine((text) => text >= '1000', 'Too long ago');
 export type IsoDay = z.infer<typeof IsoDay>;
 
 export const PeriodName = z.enum(['day', 'week', 'month', 'quarter', 'year']);

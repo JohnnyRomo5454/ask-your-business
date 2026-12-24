@@ -108,6 +108,8 @@ describe('Plan', () => {
     ['a limit without groups', { ...plan, groupBy: [], sort: null }],
     ['a range that ends before it starts', { ...plan, time: { column: 'sales.date', range: { kind: 'absolute', from: '2026-02-01', to: '2026-01-01' } } }],
     ['a day that does not exist', { ...plan, time: { column: 'sales.date', range: { kind: 'absolute', from: '2026-02-30', to: '2026-03-01' } } }],
+    ['a relative range outside the calendar', { ...plan, time: { column: 'sales.date', range: { kind: 'relative', unit: 'year', from: -4000, to: 0 } } }],
+    ['a year that the calendar does not read', { ...plan, time: { column: 'sales.date', range: { kind: 'absolute', from: '0500-01-01', to: '2026-01-01' } } }],
     ['a range without ends', { ...plan, filters: [{ op: 'between', column: 'sales.total', min: null, max: null }] }],
     ['a floating number in a filter', { ...plan, filters: [{ op: 'equals', column: 'sales.total', value: 4.5 }] }],
     ['limit zero', { ...plan, limit: 0 }],

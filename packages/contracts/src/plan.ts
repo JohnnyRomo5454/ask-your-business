@@ -42,12 +42,16 @@ export const Filter = z.discriminatedUnion('op', [
 ]);
 export type Filter = z.infer<typeof Filter>;
 
+/** A century either way, whatever the unit, so that a relative range always lands on a real day. */
+const FARTHEST = { day: 36_600, week: 5_300, month: 1_200, quarter: 400, year: 100 } as const;
+
 export const TimeRange = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('absolute'), from: IsoDay, to: IsoDay }).refine((range) => range.from <= range.to, 'Ends before it starts'),
   /** Whole periods counted from the one with the reference day: last month is from -1 to -1. */
   z
-    .strictObject({ kind: z.literal('relative'), unit: PeriodName, from: z.int().min(-4000).max(400), to: z.int().min(-4000).max(400) })
-    .refine((range) => range.from <= range.to, 'Ends before it starts'),
+    .strictObject({ kind: z.literal('relative'), unit: PeriodName, from: z.int(), to: z.int() })
+    .refine((range) => range.from <= range.to, 'Ends before it starts')
+    .refine((range) => Math.max(Math.abs(range.from), Math.abs(range.to)) <= FARTHEST[range.unit], 'Too far away'),
 ]);
 export type TimeRange = z.infer<typeof TimeRange>;
 
