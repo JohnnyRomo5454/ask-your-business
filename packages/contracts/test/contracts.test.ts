@@ -59,12 +59,12 @@ describe('Meaning', () => {
     columns: [{ ref: 'sales.date', role: 'date', confidence: 'high', why: 'name_and_content', others: [] }],
     joins: [{ from: 'sales.customer', to: 'customers.name', unmatched: [4] }],
     refusedJoins: [{ from: 'sales.item', to: 'prices.item', repeated: 3 }],
-    doubts: [{ id: 'd1', kind: 'merge', table: 'sales', options: [{ id: 'yes', column: null, role: null }, { id: 'no', column: null, role: null }], merge }],
+    doubts: [{ id: 'd1', kind: 'merge', table: 'sales', columns: [], merge }, { id: 'd2', kind: 'main_date', table: 'sales', columns: ['sales.a', 'sales.b'], merge: null }],
   };
   it('accepts roles, joins and doubts', () => accepts(Meaning, meaning));
   it.each([
     ['an invented role', { ...meaning, columns: [{ ...meaning.columns[0], role: 'boss' }] }],
-    ['a doubt with one option', { ...meaning, doubts: [{ ...meaning.doubts[0], options: [meaning.doubts[0]?.options[0]] }] }],
+    ['a doubt with one option', { ...meaning, doubts: [{ ...meaning.doubts[1], columns: ['sales.a'] }] }],
     ['a merge without names', { ...meaning, doubts: [{ ...meaning.doubts[0], merge: null }] }],
     ['a reference without table', { ...meaning, tables: [{ ...meaning.tables[0], mainDate: 'date' }] }],
     ['a missing part', { tables: [] }],

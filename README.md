@@ -8,8 +8,8 @@ Upload a spreadsheet, ask a question in plain words, and see the answer with the
 |---|---|
 | Shared contracts and exact numbers | Done |
 | Reading Excel and CSV | Done |
-| Understanding the columns | Next |
-| Calculation, with the rows behind each number | Planned |
+| Understanding the columns | Done |
+| Calculation, with the rows behind each number | Next |
 | Questions in English and Spanish | Planned |
 | Charts and weekly report | Planned |
 | AI model | Planned |

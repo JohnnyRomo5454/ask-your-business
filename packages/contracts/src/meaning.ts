@@ -5,7 +5,7 @@ export const Role = z.enum([
   // time
   'date', 'due_date', 'paid_date', 'hour',
   // money and quantities
-  'amount', 'cost', 'unit_price', 'paid_amount', 'quantity', 'percent', 'number',
+  'amount', 'cost', 'unit_price', 'paid_amount', 'quantity', 'percent', 'days_late', 'number',
   // who and what
   'customer', 'product', 'category', 'status', 'person', 'project', 'supplier', 'place', 'channel', 'reason', 'payment_method',
   // the rest
@@ -47,12 +47,14 @@ export type Merge = z.infer<typeof Merge>;
 export const Doubt = z
   .strictObject({
     id: z.string().min(1),
-    kind: z.enum(['main_date', 'main_amount', 'role', 'merge']),
+    kind: z.enum(['main_date', 'main_amount', 'merge']),
     table: TableId,
-    options: z.array(z.strictObject({ id: z.string().min(1), column: ColumnRef.nullable(), role: Role.nullable() })).min(2).max(3),
+    /** The columns to choose from, best first. Empty for a merge: that one is yes or no. */
+    columns: z.array(ColumnRef).max(3),
     merge: Merge.nullable(),
   })
-  .refine((doubt) => (doubt.kind === 'merge') === (doubt.merge !== null), { message: 'Only a merge has names to join', path: ['merge'] });
+  .refine((doubt) => (doubt.kind === 'merge') === (doubt.merge !== null), { message: 'Only a merge has names to join', path: ['merge'] })
+  .refine((doubt) => doubt.kind === 'merge' || doubt.columns.length >= 2, { message: 'Nothing to choose', path: ['columns'] });
 export type Doubt = z.infer<typeof Doubt>;
 
 export const TableMeaning = z.strictObject({
