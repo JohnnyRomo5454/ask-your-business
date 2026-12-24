@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+.data/
+.env
+.env.*
+!.env.example
+*.log
+test-results/
+playwright-report/
+
+# Working notes
+/CLAUDE.md
+/trabajo/
