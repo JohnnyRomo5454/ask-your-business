@@ -1,4 +1,4 @@
-import { IsoDay, Language, Plan, PlanProblem, Role, TableId, ColumnRef, ColumnType, type Question } from '@ayb/contracts';
+import { ColumnRef, ColumnType, IsoDay, Language, Plan, PlanProblem, Role, TableId, type Filter, type Question } from '@ayb/contracts';
 import { z } from 'zod';
 
 const MOST_VALUES = 80;
@@ -38,6 +38,27 @@ const KINDS: ReadonlySet<Role> = new Set(['product', 'category', 'status', 'chan
 
 const short = (text: string): string => (text.length > LONGEST_NAME ? text.slice(0, LONGEST_NAME) : text);
 
+/**
+ * The plan before may filter by the name of a customer, that the person chose from a list and never wrote.
+ * Each value travels as "kept 1", and the device puts the real one back in what returns.
+ */
+export function hideNames(previous: Plan | null): { readonly plan: Plan | null; readonly names: ReadonlyMap<string, string> } {
+  const names = new Map<string, string>();
+  if (!previous) return { plan: null, names };
+  const hide = (value: string | boolean): string | boolean => {
+    if (typeof value !== 'string') return value;
+    const token = `kept ${names.size + 1}`;
+    names.set(token, value);
+    return token;
+  };
+  const filters = previous.filters.map((filter): Filter => {
+    if (filter.op === 'equals') return { ...filter, value: hide(filter.value) };
+    if (filter.op === 'one_of') return { ...filter, values: filter.values.map(hide) };
+    return filter.op === 'contains' ? { ...filter, text: String(hide(filter.text)) } : filter;
+  });
+  return { plan: { ...previous, filters }, names };
+}
+
 /** The only function that decides what is sent. The screen shows its result word for word before the first question. */
 export function whatIsSent(question: Question, options: { readonly shareValues: boolean; readonly refused?: readonly PlanProblem[] }): Outgoing {
   return {
@@ -58,7 +79,7 @@ export function whatIsSent(question: Question, options: { readonly shareValues: 
       })),
     })),
     joins: question.catalog.joins.slice(0, 60).map(({ from, to }) => ({ from, to })),
-    previous: question.previous,
+    previous: hideNames(question.previous).plan,
     refused: [...(options.refused ?? [])].slice(0, 5),
   };
 }

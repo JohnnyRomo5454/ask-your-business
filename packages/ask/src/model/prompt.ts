@@ -20,7 +20,7 @@ The plan:
 - time: "relative" counts whole periods from the one with today: last month is month -1..-1, this month 0..0, the last 3 months -2..0. For named months or days use "absolute". Use the main date of the table that is measured, unless the question names another one.
 - groupBy: at most two. compare: previous_period or year_before, only with a time.
 - sort and limit: "the best" or "which one" in singular is limit 1, in plural 5. Lists without a superlative have no limit.
-- If the question continues the previous one ("and in March?"), start from the previous plan and change only what it says.
+- If the question continues the previous one ("and in March?"), start from the previous plan and change only what it says. Its values are written as "kept 1", "kept 2": copy them as they are to keep a filter.
 - "Sales" without another word is the main amount. If "the most sold" could be money or units, clarify.`;
 
 export interface MessagesRequest {

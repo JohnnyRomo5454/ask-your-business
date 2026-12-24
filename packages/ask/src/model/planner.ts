@@ -4,7 +4,7 @@ import { parseIso } from '@ayb/exact';
 import { languageOf } from '../lexicon.ts';
 import { sayCannot, sayDay, sayRange } from '../say.ts';
 import { plain } from '../scan.ts';
-import { Outgoing, whatIsSent } from './outgoing.ts';
+import { hideNames, Outgoing, whatIsSent } from './outgoing.ts';
 import { ModelReply, plansOf } from './reply.ts';
 import { suggest } from '../rules.ts';
 
@@ -36,7 +36,8 @@ export function createModelPlanner({ send, shareValues, fallback, check }: Model
       const reason = reply.reason ?? 'not_a_question';
       return { kind: 'cannot', language, reason, text: sayCannot(reason, reason === 'out_of_range' ? daysOfFile(question.catalog, language) : about, language), choices: suggest(question.catalog, language, question.today).slice(0, 2) };
     }
-    const plans = plansOf(reply).map((plan) => withRealNames(plan, question.catalog));
+    const { names } = hideNames(question.previous);
+    const plans = plansOf(reply).map((plan) => withRealNames(plan, question.catalog, names));
     const wanted = reply.kind === 'plan' ? 1 : 2;
     if (plans.length < wanted) return [{ code: 'not_a_plan', about: 'plan' }];
     const problems = plans.flatMap((plan) => [...unknown(plan, question.catalog), ...check(plan)]);
@@ -92,10 +93,12 @@ function unknown(plan: Plan, catalog: Catalog): PlanProblem[] {
 const valuesOf = (filter: Filter): readonly (string | boolean)[] => (filter.op === 'equals' ? [filter.value] : filter.op === 'one_of' ? filter.values : []);
 
 /** "latte" becomes "Latte", as the file writes it. The model may not have seen the names, and the device has. */
-function withRealNames(plan: Plan, catalog: Catalog): Plan {
+function withRealNames(plan: Plan, catalog: Catalog, kept: ReadonlyMap<string, string>): Plan {
   const names = new Map(catalog.tables.flatMap((table) => table.columns.map((column) => [column.ref, column.values])));
   const real = (column: string, value: string | boolean): string | boolean => {
     const known = names.get(column) ?? [];
+    const before = typeof value === 'string' ? kept.get(value) : undefined;
+    if (before !== undefined) return before;
     if (typeof value !== 'string' || known.includes(value)) return value;
     const wanted = plain(value);
     const exact = known.filter((name) => plain(name) === wanted);
@@ -106,7 +109,7 @@ function withRealNames(plan: Plan, catalog: Catalog): Plan {
     ...plan,
     filters: plan.filters.map((filter): Filter => {
       if (filter.op === 'equals') return { ...filter, value: real(filter.column, filter.value) };
-      return filter.op === 'one_of' ? { ...filter, values: filter.values.map((value) => real(filter.column, value)) } : filter;
+      return filter.op === 'one_of' ? { ...filter, values: filter.values.map((value) => real(filter.column, value)) } : filter.op === 'contains' ? { ...filter, text: kept.get(filter.text) ?? filter.text } : filter;
     }),
   };
 }

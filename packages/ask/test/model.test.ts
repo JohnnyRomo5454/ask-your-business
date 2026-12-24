@@ -60,6 +60,19 @@ describe('what is sent', () => {
     expect(text).not.toMatch(/Miralago|Calderwick|@mail\.test/);
   });
 
+  it('hides the customer of the question before, and puts it back in the answer', async () => {
+    const previous = plan({ filters: [{ op: 'equals', column: 'orders.customer', value: 'Hotel Miralago', not: false }], measure: { op: 'sum', column: 'orders.total' } });
+    const own = catalog('shop', 'en');
+    const sent: Outgoing[] = [];
+    const planner = createModelPlanner({
+      shareValues: true, fallback: rulesPlanner, check: () => [],
+      send: (outgoing) => { sent.push(outgoing); return Promise.resolve(reply('plan', [{ ...outgoing.previous, limit: null }])); },
+    });
+    const answer = await planner.plan({ ...question('and this month?', own), previous });
+    expect(JSON.stringify(sent)).not.toContain('Miralago');
+    expect(briefReply(answer)).toBe('sum ord.total; where ord.customer=Hotel Miralago');
+  });
+
   it('is strict: a row that somebody adds later is refused', () => {
     const sent = whatIsSent(question('sales'), { shareValues: true });
     expect(Outgoing.safeParse(sent).success).toBe(true);

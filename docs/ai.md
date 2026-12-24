@@ -10,7 +10,7 @@ One function decides it: `whatIsSent`, in [`packages/ask/src/model/outgoing.ts`]
 
 - The question, the language and the reference day.
 - The names of tables and columns, their type and what they were taken for.
-- The previous plan, and why the last one was refused.
+- The previous plan, with "kept 1" in place of each name in it, and why the last one was refused.
 - **Only with permission**, the different names of products, categories, statuses, channels, reasons, ways of paying and projects. Never names of customers, people or suppliers.
 
 Rows are not sent, and there is no field to put them in. The server checks it again and refuses anything else. A test looks for every cell of the three businesses in what is sent.
@@ -25,7 +25,7 @@ If a person writes a name in the question, that name travels, because the questi
 
 The key lives only in the server. The server has a limit of dollars per day that survives a restart, a limit of calls per minute, a time limit, and a log with times, codes and costs that has no field for a question or a name.
 
-The budget and the pace are kept by one process. With several copies of the server, they need a shared place.
+The budget and the pace are kept by one process. With several copies of the server, they need a shared place. Behind a proxy, every visitor has the address of the proxy and shares one pace.
 
 ## Checked in the documentation on 24 December 2026
 | What | Where |

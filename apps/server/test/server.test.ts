@@ -121,6 +121,11 @@ describe('the budget', () => {
     day = '2026-12-25';
     expect(budget.left).toBe(1);
   });
+  it('counts the most when the cost makes no sense', () => {
+    const budget = new Budget({ file: at(), dollarsPerDay: 1, today: () => '2026-12-24' });
+    for (const strange of [NaN, -5, Infinity]) budget.hold(0.2)?.(strange);
+    expect(budget.left).toBeCloseTo(0.4);
+  });
   it('spends nothing when its file is damaged', () => {
     const file = join(mkdtempSync(join(tmpdir(), 'ayb-')), 'spend.json');
     writeFileSync(file, '{"day":');

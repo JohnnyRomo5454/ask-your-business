@@ -39,7 +39,8 @@ export class Budget {
       open = false;
       this.#held -= most;
       this.#turn();
-      this.#spent += real;
+      // A cost that makes no sense counts as the most: otherwise one strange reply would open the budget for good.
+      this.#spent += Number.isFinite(real) && real >= 0 ? real : most;
       this.#save();
     };
   }
