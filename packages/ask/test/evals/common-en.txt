@@ -72,3 +72,4 @@ cafe: average sales on saturdays => sum total / count_distinct date; where date 
 cafe: sales the week of November 9 => sum total; time date 2026-11-09..2026-11-15
 builder: what percentage of expenses is labor => share sum exp.amount; where exp.category=Labor
 cafe: Average sales per day in November => sum total / count_distinct date; time date 2026-11-01..2026-11-30
+builder: Are we losing money on any job? => (sum inv.amount - sum exp.amount); by proj.project; sort value asc; limit 5

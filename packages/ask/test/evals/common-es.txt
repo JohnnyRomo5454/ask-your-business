@@ -106,3 +106,5 @@ shop: ¿Qué se vende más en Alder Bay? => ask {sum ord.total; by ord.product; 
 cafe: ventas de este año comparadas con el año pasado => sum total; time date year 0..0; vs previous_period
 cafe: ¿Cuánto vendo en promedio los sábados? => sum total / count_distinct date; where date on 6
 cafe: ventas promedio por día de la semana => sum total / count_distinct date; by date:weekday
+builder: ¿En alguna obra perdemos plata? => (sum inv.amount - sum exp.amount); by proj.project; sort value asc; limit 5
+builder: ¿Estoy perdiendo dinero en alguna obra? => (sum inv.amount - sum exp.amount); by proj.project; sort value asc; limit 5
