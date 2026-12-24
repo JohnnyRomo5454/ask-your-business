@@ -141,6 +141,11 @@ describe('sentences', () => {
     expect(first(world, { measure: sum, time: WEEK, compare: 'previous_period' }, 'es').detail).toBe('En la semana anterior no hubo nada.');
   });
 
+  it('after the only one that lost money, the next one is not said as another loss', () => {
+    const { sentence, detail } = first(sampleWorld('builder', 'en'), { measure: { op: 'difference', left: { op: 'sum', column: 'invoices.amount' }, right: { op: 'sum', column: 'expenses.amount' } }, groupBy: [{ by: 'column', column: 'projects.project' }], sort: { by: 'value', direction: 'asc' }, limit: 5 });
+    expect([sentence, detail]).toEqual(['Bakery kitchen lost money: $8,124.00.', 'The rest did not lose money.']);
+  });
+
   it('a week without sales', () => {
     const world = smallWorld([...SALES, ['2026-12-01', 'Tea', '$3.00', '$1.00', '1'], ['2026-11-01', 'Pie', '$3.00', '$1.00', '1']]);
     const block = first(world, { measure: sum, time: WEEK, compare: 'previous_period' });

@@ -39,6 +39,10 @@ const nameOf = (mark: MarkView, block: BlockView): string => (block.series[mark.
 const gutterOf = (block: BlockView): string => `${Math.max(...block.ticks.map((tick) => tick.text.length), 0) * TICK_LETTER + 6}px`;
 const Ticks = ({ block }: { block: BlockView }) => <>{block.ticks.map((tick) => <div key={tick.at} class="tick" style={{ bottom: `${tick.at * 100}%` }}><span>{tick.text}</span></div>)}</>;
 
+/** With something under zero, the thick line is at zero and not at the bottom. */
+const plotOf = (block: BlockView): string => (block.zero > 0 ? 'plot below' : 'plot');
+const Zero = ({ block }: { block: BlockView }) => (block.zero > 0 ? <div class="zero" style={{ bottom: `${block.zero * 100}%` }} /> : null);
+
 /** Under the chart, the year is written the first time and when it changes. Said aloud, a bar always has its year. */
 export function shortNames(labels: readonly string[], every: number): (string | null)[] {
   let year = '';
@@ -124,7 +128,8 @@ function Bars(props: ChartProps) {
   const [only] = names.filter((mark) => mark.strong).length === 1 ? names.filter((mark) => mark.strong) : [];
   return (
     <div class="standing" style={{ paddingLeft: all ? 0 : gutterOf(block) }}>
-      <div class="plot" ref={ref}>
+      <div class={plotOf(block)} ref={ref}>
+        <Zero block={block} />
         {!all && <Ticks block={block} />}
         {width > 0 && block.marks.map((mark, i) => (
           <div key={i} class="slot" style={{ left: `${(mark.at - touch(mark) / 2) * 100}%`, width: `${touch(mark) * 100}%`, '--edge': `${(50 * (touch(mark) - mark.width)) / touch(mark)}%` }}>
@@ -180,7 +185,8 @@ function Line(props: ChartProps) {
   };
   return (
     <div class="standing" style={{ paddingLeft: gutterOf(block) }}>
-      <div class="plot" ref={ref}>
+      <div class={plotOf(block)} ref={ref}>
+        <Zero block={block} />
         <Ticks block={block} />
         <button
           type="button" class="line-area" aria-label={describe(current ?? (block.marks[0] as MarkView), block, language)}

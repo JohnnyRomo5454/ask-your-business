@@ -10,8 +10,6 @@ export interface Fraction {
   readonly d: bigint;
 }
 
-export const MAX_SCALE = 30;
-
 const powers: bigint[] = [1n];
 export function pow10(exponent: number): bigint {
   for (let i = powers.length; i <= exponent; i++) powers.push((powers[i - 1] ?? 1n) * 10n);

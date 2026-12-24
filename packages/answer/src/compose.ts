@@ -180,7 +180,9 @@ function grouped(block: Block, setting: Setting, winners: readonly Group[], last
   const pieces = [
     share && !least && !isOne(share) ? (en ? `That is ${show(share, PERCENT, language)} of the ${value(total)} in total.` : `Es el ${show(share, PERCENT, language)} de los ${value(total)} en total.`) : null,
     winner.before && !isZero(winner.before.value) ? against(winner.before.value, winner.now.value, block.unit, setting) : null,
-    next && !tied && !winner.before ? (en ? `Next, ${label(next)}: ${value(next.now.value)}.` : `Después, ${label(next)}: ${value(next.now.value)}.`) : null,
+    // "Next, the garden: $5,533.50" after a loss would sound like another loss.
+    next && !tied && !winner.before && topic === 'profit' && negative && least && (next.now.value?.n ?? 0n) >= 0n ? (en ? 'The rest did not lose money.' : 'El resto no perdió plata.')
+      : next && !tied && !winner.before ? (en ? `Next, ${label(next)}: ${value(next.now.value)}.` : `Después, ${label(next)}: ${value(next.now.value)}.`) : null,
   ].filter((piece) => piece !== null);
   return { sentence, detail: pieces.slice(0, 2).join(' ') || null };
 }
