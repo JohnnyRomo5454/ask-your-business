@@ -59,11 +59,21 @@ export class TimeReader {
     return { moments, loose };
   }
 
+  /** "del 1 al 15 de marzo": the first day borrows the month of the second one. */
+  #sharedMonth(i: number): Found | null {
+    const day = this.#dayNumber(i);
+    const other = this.#moment(this.#line.next(i + 1));
+    const [end] = other?.readings ?? [];
+    if (day === null || end?.kind !== 'absolute' || end.from !== end.to) return null;
+    const from = `${end.from.slice(0, 8)}${String(day).padStart(2, '0')}`;
+    return parseIso(from) === null || from > end.to ? null : { readings: [{ kind: 'absolute', from, to: from }], used: [i] };
+  }
+
   /** "from March to May", "since March", "before June". */
   #range(i: number): Found | null {
     const line = this.#line;
     const ends = (first: number): { a: Found; b: Found; used: number[] } | null => {
-      const a = this.#moment(first);
+      const a = this.#moment(first) ?? this.#sharedMonth(first);
       if (!a) return null;
       const link = Math.max(...a.used) + 1;
       const joined = line.is(link, 'until', 'also') || line.at(link)?.kind === 'silent' ? link : null;
@@ -142,10 +152,12 @@ export class TimeReader {
     const unit = this.#unit(unitAt);
     if (unit) {
       const tail = unitAt + 1;
+      // In "by week last month", the "last" belongs to the month.
+      const free = !this.#unit(tail + 1) && line.at(tail + 1)?.kind !== 'number' && line.at(tail + 1)?.kind !== 'month';
       if (n !== null && line.is(tail, 'ago')) return one(relative(unit, -n, -n), i, unitAt, tail);
-      if (last(tail)) return one(n === null ? relative(unit, -1, -1) : relative(unit, 1 - n, 0), i, unitAt, tail);
-      if (n === null && line.is(tail, 'this')) return one(relative(unit, 0, 0), i, tail);
-      if (n === null && line.is(tail, 'next')) return one(relative(unit, 1, 1), i, tail);
+      if (free && last(tail)) return one(n === null ? relative(unit, -1, -1) : relative(unit, 1 - n, 0), i, unitAt, tail);
+      if (free && n === null && line.is(tail, 'this')) return one(relative(unit, 0, 0), i, tail);
+      if (free && n === null && line.is(tail, 'next')) return one(relative(unit, 1, 1), i, tail);
     }
     if (item.kind === 'weekday' && last(i + 1)) return one(this.#weekday(item.day, false), i, i + 1);
     return null;
@@ -284,6 +296,19 @@ interface Found {
 function found(readings: readonly (TimeRange | null)[], used: number[]): Found | null {
   const real = readings.filter((reading) => reading !== null);
   return real.length > 0 ? { readings: real, used } : null;
+}
+
+/** The same length of time, just before. */
+export function previousRange(range: TimeRange, today: Day): TimeRange {
+  if (range.kind === 'relative') {
+    const length = range.to - range.from + 1;
+    return { ...range, from: range.from - length, to: range.to - length };
+  }
+  const { from, to } = daysOf(range, today);
+  if (startOf(from, 'month', 1) !== from || endOf(to, 'month', 1) !== to) return absolute(from - (to - from + 1), from - 1);
+  let months = 1;
+  while (addMonths(from, months) <= to) months++;
+  return absolute(addMonths(from, -months), from - 1);
 }
 
 /** How a second time relates with the first: the one just before, the same one a year ago, or neither. */

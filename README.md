@@ -10,8 +10,8 @@ Upload a spreadsheet, ask a question in plain words, and see the answer with the
 | Reading Excel and CSV | Done |
 | Understanding the columns | Done |
 | Calculation, with the rows behind each number | Done |
-| Questions in English and Spanish | Next |
-| Charts and weekly report | Planned |
+| Questions in English and Spanish | Done |
+| Charts and weekly report | Next |
 | AI model | Planned |
 | Demo | Planned |
 

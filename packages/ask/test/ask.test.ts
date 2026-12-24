@@ -1,6 +1,6 @@
 import { Catalog, Reply, type Language } from '@ayb/contracts';
 import { catalogOf, understand } from '@ayb/meaning';
-import { SAMPLE_IDS } from '@ayb/samples';
+import { SAMPLE_IDS, type SampleId } from '@ayb/samples';
 import { readFile } from '@ayb/table';
 import { writeCsv } from '@ayb/writer';
 import { describe, expect, it } from 'vitest';
@@ -20,6 +20,39 @@ describe('the 300 questions', () => {
     expect(result.exact / result.answerable).toBeGreaterThanOrEqual(0.95);
     expect(result.refusable).toBeGreaterThanOrEqual(30);
   });
+});
+
+describe('the 60 questions of somebody else', () => {
+  it('never get a wrong answer said with confidence, and do not get worse than the first run of docs/evals.md', () => {
+    let exact = 0;
+    for (const language of ['en', 'es'] as const) {
+      const result = score(readCases(`fresh-${language}`, language), (one, previous) => ask(one.world, language, one.text, previous), briefReply);
+      expect(result.confident).toBe(0);
+      exact += result.exact;
+    }
+    expect(exact).toBeGreaterThanOrEqual(33);
+  });
+});
+
+describe('questions that look like another one', () => {
+  it.each<[SampleId, string, string]>([
+    ['shop', 'customers with more than $500', 'cannot not_supported'],
+    ['shop', 'customers who bought more than once', 'cannot unknown_word'],
+    ['builder', 'clientes que deben más de 5000', 'cannot not_supported'],
+    ['builder', 'how much do we owe', 'cannot missing'],
+    ['builder', 'paid vs unpaid invoices', 'cannot not_supported'],
+    ['builder', 'profit this month', 'cannot not_supported'],
+    ['builder', 'how much did we pay Copperline Wood', 'sum exp.amount; where exp.supplier=Copperline Wood'],
+    ['cafe', 'best and worst product', 'ask {sum total; by product; limit 1} {sum total; by product; sort value asc; limit 1}'],
+    ['cafe', 'sales between 2025 and 2026', 'sum total; time date 2025-01-01..2026-12-31'],
+    ['cafe', 'sales between $10 and $20', 'sum total; where total 10..20'],
+    ['cafe', 'sales by week last month', 'sum total; by date:week; time date month -1..-1'],
+    ['cafe', 'break sales down by hour', 'sum total; by hour'],
+    ['cafe', 'average sales by weekday', 'sum total / count_distinct date; by date:weekday'],
+    ['shop', 'customers by city', 'count cus; by cus.city'],
+    ['cafe', 'ventas del 1 al 15 de marzo', 'sum total; time date 2026-03-01..2026-03-15'],
+    ['cafe', 'sales not in march', 'cannot not_supported'],
+  ])('%s: %s', (id, text, expected) => expect(briefReply(ask(id, 'en', text))).toBe(expected));
 });
 
 /** A small file made for one doubt. */
