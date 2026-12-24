@@ -26,7 +26,7 @@ const IDEAS: readonly Idea[] = [
   { en: 'Sales by product', es: 'Ventas por producto', when: inSales('product') },
   { en: 'Sales by category', es: 'Ventas por categoría', when: inSales('category') },
   { en: 'Sales by customer', es: 'Ventas por cliente', when: inSales('customer') },
-  { en: 'How much was sold this month?', es: '¿Cuánto se vendió este mes?', when: dated },
+  { en: 'How much was sold this month?', es: '¿Cuánto se vendió este mes?', when: (facts) => dated(facts) && facts.sales?.rowIs !== 'invoice' },
   { en: 'How many sales are there?', es: '¿Cuántas ventas hay?', when: (facts) => facts.sales !== null },
 ];
 
