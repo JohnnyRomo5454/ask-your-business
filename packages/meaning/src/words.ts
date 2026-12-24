@@ -60,7 +60,7 @@ const TABLES: readonly (readonly [TableMeaning['rowIs'], RegExp])[] = [
   ['invoice', word('invoices?|facturas?|billing|facturacion')],
   ['order', word('orders?|pedidos?|ordenes')],
   ['sale', word('sales?|ventas?|tickets?')],
-  ['customer', word('customers?|clients?|clientes?')],
+  ['customer', word('customers?|clients?|contacts?|clientes?|contactos?')],
   ['product', word('products?|items?|catalog|inventory|productos?|articulos?|catalogo|inventario')],
   ['project', word('projects?|jobs?|proyectos?|obras?')],
 ];

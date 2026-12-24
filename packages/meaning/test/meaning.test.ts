@@ -37,6 +37,10 @@ describe('what each column is', () => {
     expect(found['things.date']).not.toBe('date');
   });
 
+  it('tells a state of the country from the state of an invoice', () => {
+    expect(roles({ A: [['State', 'Total'], ['CA', 5], ['TX', 6]], B: [['State', 'Total'], ['Paid', 5], ['Open', 6]] })).toMatchObject({ 'a.state': 'place', 'b.state': 'status' });
+  });
+
   it('looks at the content when the name says nothing', () => {
     const rows: Rows = [['A1', 'B1', 'C1', 'D1'], ...Array.from({ length: 12 }, (_, i): (string | number)[] => [`2026-01-${String(i + 10)}`, `$${i + 1}.50`, i % 2 ? 'Hot' : 'Cold', `x${i}@mail.test`])];
     const meaning = understand(data({ Sheet: rows }));
@@ -111,6 +115,11 @@ describe('names written in two ways', () => {
     expect(understand(joined, [{ kind: 'merge', merge }]).doubts).toHaveLength(1);
   });
 
+  it('keep the one written with more care when they are used the same', () => {
+    const one = data({ Sales: [['Date', 'Status', 'Total'], ['2026-01-05', 'PAGADO', 1], ['2026-01-06', 'pagado', 2], ['2026-01-07', 'Pagado', 4]] });
+    expect(understand(one).doubts[0]?.merge?.keep).toBe('Pagado');
+  });
+
   it('are not proposed again after a no', () => {
     const merge = { column: 'sales.customer', keep: 'ACME Inc', variants: ['Acme inc.'] };
     expect(understand(table, [{ kind: 'keep_apart', merge }]).doubts.map((doubt) => doubt.merge?.keep)).toEqual(['Café Sol']);
@@ -123,6 +132,11 @@ describe('how sheets meet', () => {
   it('counts the rows without a partner', () => {
     const meaning = understand(data({ Orders: orders, Customers: [['Name', 'City'], ['Ana', 'Lima'], ['Luis', 'Quito'], ['Eva', 'Loja']] }));
     expect(meaning.joins).toEqual([{ from: 'orders.customer', to: 'customers.name', unmatched: [5, 6] }]);
+  });
+
+  it('finds the customers in a sheet of contacts', () => {
+    const meaning = understand(data({ Orders: orders, Contacts: [['Name', 'City'], ['Ana', 'Lima'], ['Luis', 'Quito']] }));
+    expect(meaning.joins.map((join) => join.to)).toEqual(['contacts.name']);
   });
 
   it('refuses a join that would multiply rows, and says why', () => {

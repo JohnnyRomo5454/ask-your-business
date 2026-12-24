@@ -100,8 +100,13 @@ export function kindOf(header: string, readings: readonly (Reading | null)[]): K
   // 20260403 is a date only when the column says so.
   if (enough(written.filter((reading) => reading.date !== null).length, DATE_NAME.test(words))) return 'date';
   if (enough(written.filter((reading) => reading.number !== null).length, MONEY_NAME.test(words))) return namesThings(header, written) ? 'text' : 'number';
-  if (written.filter((reading) => reading.boolean !== null).length >= written.length * 0.9) return 'boolean';
+  if (written.filter((reading) => reading.boolean !== null).length >= written.length * 0.9 && !loneLetter(written)) return 'boolean';
   return 'text';
+}
+
+/** A column where the only word is "Y" may be a size, a supplier or a grade: one letter means yes only next to its no. */
+function loneLetter(readings: readonly Reading[]): boolean {
+  return readings.every((reading) => reading.text.length === 1) && new Set(readings.map((reading) => reading.boolean)).size < 2;
 }
 
 /** How a column writes its decimals, when at least one cell leaves no doubt. */

@@ -3,8 +3,8 @@ import { plain } from './words.ts';
 
 const COMPANY = /(?: (?:inc|llc|ltd|ltda|corp|co|company|sa|s a|srl|s r l|cia|sas|s a s))+$/;
 
-/** Between two that are used the same, the one written with more care: single spaces, and its accents. */
-const care = (name: string): number => (/\s{2}/.test(name) ? 0 : 2) + (/[^\p{ASCII}]/u.test(name) ? 1 : 0);
+/** Between two that are used the same, the one written with more care: single spaces, a capital only where it goes, and its accents. */
+const care = (name: string): number => (/\s{2}/.test(name) ? 0 : 4) + (/^\p{Lu}.*\p{Ll}/u.test(name) ? 2 : 0) + (/[^\p{ASCII}]/u.test(name) ? 1 : 0);
 
 /** Names written in different ways, to propose them as one. The most used is the one to keep. */
 export function sameNames(column: Column): { merge: Merge; rows: number }[] {

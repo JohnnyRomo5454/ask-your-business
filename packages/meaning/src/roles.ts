@@ -34,6 +34,8 @@ function allows(role: Role, column: Column, content: Content, table: Table): boo
       // "Total" next to a column with real money, and with small whole numbers, is how many.
       return !(column.type === 'number' && column.scale === 0 && table.columns.some((other) => other !== column && other.type === 'money'));
     case 'status':
+      // CA and TX are places, whatever "State" also means.
+      return content.distinct <= Math.max(12, content.filled / 10) && !every(column, (cell) => /^[A-Z]{2}$/.test(cell));
     case 'channel':
     case 'payment_method':
       return content.distinct <= Math.max(12, content.filled / 10);
@@ -75,6 +77,7 @@ export function meaningOf(column: Column, table: Table, rowIs: TableMeaning['row
   const coded = column.type === 'text' && every(column, (cell) => /\d/.test(cell) && !/\s/.test(cell));
   if (coded && ID_NAME.test(words) && guess.role !== 'contact') return answer('id', 'high', 'name_and_content');
 
+  if (column.type === 'text' && /(?:^| )state(?: |$)/.test(words) && every(column, (cell) => /^[A-Z]{2}$/.test(cell))) return answer('place', 'high', 'name_and_content', ['status']);
   const fitting = RULES.filter((rule) => rule.name.test(words) && rule.types.includes(column.type) && allows(rule.role, column, content, table));
   const [first, ...rest] = fitting;
   if (first) return answer(first.role, 'high', first.role === guess.role || guess.others.includes(first.role) ? 'name_and_content' : 'name', [...rest.map((rule) => rule.role), ...guess.others]);

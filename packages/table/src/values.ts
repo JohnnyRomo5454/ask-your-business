@@ -171,7 +171,7 @@ export function readBoolean(text: string): boolean | null {
 
 /** What people write when there is nothing to write. */
 export function isPlaceholder(text: string): boolean {
-  return /^(?:[-–—.]+|\?+|n\/?[ad]|n\.[ad]\.?|nan|null|nil|none|ninguno|pending|pendiente|tbd|tba|por definir|sin datos?|s\/[dn]|x+)$/i.test(text);
+  return /^(?:[-–—.]+|\?+|n\/?[ad]|n\.[ad]\.?|nan|null|nil|none|ninguno|pending|pendiente|tbd|tba|por definir|sin datos?|s\/[dn]|x{3,})$/i.test(text);
 }
 
 /** A name without accents, case or symbols, with the words of "OrderID" apart. */
