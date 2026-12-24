@@ -12,6 +12,6 @@
 | [06](colas/COLA-06.md) | Respuesta, gráfica y reporte semanal | ✅ |
 | [07](colas/COLA-07.md) | IA real, probada con respuestas grabadas | ✅ |
 | [08](colas/COLA-08.md) | La demo | ✅ |
-| [09](colas/COLA-09.md) | Auditoría final y documentación | 🔄 |
+| [09](colas/COLA-09.md) | Auditoría final y documentación | ✅ |
 
 ⬜ pendiente · 🔄 en progreso · ✅ hecha · ⛔ bloqueada

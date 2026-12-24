@@ -112,6 +112,18 @@ test.describe('without a mouse', () => {
 });
 
 test.describe('where it lives', () => {
+  test('the browser itself refuses to send anything out of the page', async ({ desk, page }) => {
+    await desk.open();
+    const tries = await page.evaluate(async () => {
+      const refused = async (what: () => Promise<unknown>): Promise<boolean> => what().then(() => false, () => true);
+      return [await refused(() => fetch('https://example.test/')), await refused(() => fetch(location.href))];
+    });
+    expect(tries).toEqual([true, true]);
+    // The browser complains of the two tries, and of nothing else.
+    expect(desk.complaints.filter((text) => !/connect-src|Fetch API/.test(text))).toEqual([]);
+    desk.complaints.length = 0;
+  });
+
   test('the language follows the browser and the address', async ({ desk, page, browser }) => {
     await desk.open('#es');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pregúntale a tu negocio');

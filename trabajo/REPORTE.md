@@ -1,38 +1,25 @@
-# Reporte · Cola 08
+# Reporte · Cola 09 (la última)
 
-**Qué se hizo:** la demo (`apps/web`), una página estática que funciona desde cualquier carpeta. Ejemplo que se juega solo, preguntas, aclaraciones, preguntas que siguen a otra, filas marcadas, tu archivo con sus dudas, tres negocios, reporte semanal, dictado con aviso, inglés y español.
+**Qué se hizo:** revisión de la cola 08, auditoría como cliente, como ingeniero y como atacante, README en dos idiomas con imagen real, `trabajo/FINAL.md` y `trabajo/ENTREGA.md`.
 
 **Cómo se comprobó**
-- 36 tests nuevos sin pantalla y 23 en un navegador de verdad (`npm run e2e`): recorrido completo en 390, 820, 1366 y 1920 px en los dos idiomas, con capturas que miré.
-- axe sin errores en cada paso, teclado, etiquetas para lector de pantalla y sin movimiento si la persona lo pide.
-- Archivo dañado, vacío, enorme (44 MB se rechaza; 100,000 filas responden sin congelar la página) y con HTML y fórmulas en las celdas.
-- Un test falla si la página llama a otro sitio. Además, la propia página se lo prohíbe al navegador.
+- **Clon limpio**, siguiendo solo el README: instalar, `check`, demo, evaluaciones y recorrido en el navegador.
+- **150 preguntas nuevas** (30 por negocio, y 20 más por negocio después de corregir), escritas por alguien que no vio las reglas. Comparé cada respuesta con el número calculado aparte sobre los datos.
+- **22 ataques nuevos** convertidos en tests: órdenes en celdas y columnas, `__proto__`, archivos que mienten, celdas de dos millones de letras, fórmulas disfrazadas.
+- **Todo el historial**: sin llaves, sin correos reales, sin teléfonos, sin nombres de clientes ni de otros proyectos.
+- Los números de los README están atados al repo por un test: si cambian, el test falla.
 
-**Medidas (en esta máquina)**
-- Red de celular lenta simulada y procesador 4 veces más lento: la hoja se ve en **1.0 a 1.6 s**. Límite del test: 2 s.
-- Peso inicial: **73 kB** comprimidos. El cálculo (113 kB) llega después.
-- Animación: 60 fps, también con el procesador 4 veces más lento. Con 6 veces, algún cuadro tarda. Si tres cuadros van lentos, vuela la mitad de las filas.
+**Qué falló y se arregló:** la tabla completa está en `trabajo/revisiones/cola-08.md`. Lo grave: 8 de las 150 preguntas recibían la respuesta de otra pregunta. Además:
+- En las gráficas con pérdidas, la línea gruesa estaba abajo y no en el cero.
+- La demo en modo de desarrollo se quejaba, porque la página se prohíbe toda conexión. La publicada no cambia.
 
-**Qué falló y se arregló**
-- Preguntar o abrir «Tu archivo» mientras cargaba otro negocio dejaba la pantalla con un archivo y el cálculo con otro. Era lo más grave. Ahora hay tests con respuestas que llegan en desorden.
-- Al cambiar de negocio, la hoja podía quedarse vacía.
-- «Volver» recordaba una pregunta que nunca se contestó.
-- «Esta semana comparado con la pasada» no se entendía.
+**Qué queda abierto (ninguno de gravedad alta)**
+- **Entender preguntas libres es lo débil**: entre 29 % y 69 % de las nuevas, y 8 de 210 mal contestadas la primera vez. Las encontradas están corregidas; puede haber otras. La respuesta siempre dice qué midió, y eso ayuda a notarlo.
+- No dice porcentajes del total, ni algunos días de la semana, ni dos cosas a la vez.
+- Los puntos 6 a 10 de mi crítica de la pantalla: la duda no lleva a sus filas, en el celular se ven pocas filas, la lista de columnas no tiene buscador, el reporte no es PDF, «Tu semana» no se explica antes de tocarla.
 
-**Mi crítica, 10 puntos.** Los 5 primeros están arreglados.
-1. ✅ Nada decía que las barras se tocan. Ahora hay una línea que desaparece cuando ya lo hiciste.
-2. ✅ «Feb 26» parecía un día. Ahora el año va completo, una sola vez.
-3. ✅ Los números de la escala tapaban las barras. Tienen su propio lugar.
-4. ✅ La marca de «antes» no se explicaba y se perdía dentro de la barra.
-5. ✅ En el celular, las barras de un año eran muy delgadas para el dedo.
-6. En una duda («¿A es lo mismo que B?») la hoja no lleva a esas filas.
-7. En el celular solo se ven 4 filas de la hoja y no se puede agrandar.
-8. La lista para corregir una columna es larga y no tiene buscador.
-9. El reporte se descarga como página para imprimir, no como PDF.
-10. Para una persona sin sonido ni ejemplo previo, «Tu semana» no explica qué es hasta que se toca.
+**Por comprobar:** la IA con una llave real, el dictado con una voz real, un celular de verdad (también iPhone), Excel abriendo las filas descargadas, y archivos de un cliente real.
 
-**Dependencias nuevas:** Preact (MIT, unos 5 kB; mantener a mano hoja, respuesta y dudas a la vez es donde nacen los errores). Solo para desarrollo: Vite (MIT), Playwright (Apache-2.0), axe (MPL-2.0). `package.json` obliga una sola versión de `playwright-core`, porque axe traía otra.
-
-**Por comprobar:** el dictado con una voz real (el navegador de pruebas no escucha), Safari y Firefox, y un celular de verdad.
+**Solo depende de Johnny:** publicar `apps/web/dist` (pasos en `trabajo/ENTREGA.md`) y decidir si se prueba la IA real.
 
 **Avisos:** ninguno.

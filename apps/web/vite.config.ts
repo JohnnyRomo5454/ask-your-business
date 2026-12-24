@@ -13,10 +13,15 @@ function firstView(): Plugin {
   };
 }
 
+/** While somebody works on it, the page has to hear when a file changes. The one that is published talks to nobody. */
+function letItReload(): Plugin {
+  return { name: 'let-it-reload', apply: 'serve', transformIndexHtml: (html) => html.replace("connect-src 'none'", "connect-src 'self'") };
+}
+
 export default defineConfig({
   // Any folder: the page never assumes where it lives.
   base: './',
-  plugins: [firstView()],
+  plugins: [firstView(), letItReload()],
   oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
   worker: { format: 'es' },
   build: { target: 'es2022', assetsInlineLimit: 0, modulePreload: { polyfill: false } },
