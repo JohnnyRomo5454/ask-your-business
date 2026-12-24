@@ -24,6 +24,13 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // A promise that nobody waits for makes a test pass without testing.
+    files: ['packages/*/test/**/*.ts', 'apps/**/*.{ts,tsx}'],
+    ignores: ['**/probe*'],
+    languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
+    rules: { '@typescript-eslint/no-floating-promises': 'error', '@typescript-eslint/no-misused-promises': 'error' },
+  },
   { files: ['tools/**', '**/test/**', 'apps/server/**'], rules: { 'no-console': 'off' } },
   ...boundaryRules(),
 );

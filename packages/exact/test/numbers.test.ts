@@ -49,14 +49,14 @@ describe('decimals', () => {
     expect(() => rescale(dec('1.25'), 1)).toThrow(RangeError);
   });
 
-  it('writes and reads the same', () => {
-    fc.assert(fc.property(anyDecimal, (value) => {
+  it('writes and reads the same', async () => {
+    await fc.assert(fc.property(anyDecimal, (value) => {
       expect(parseDecimal(decimalToString(value))).toEqual(value);
     }), { seed: 1 });
   });
 
-  it('adds in any order, and subtracting undoes adding', () => {
-    fc.assert(fc.property(anyDecimal, anyDecimal, (a, b) => {
+  it('adds in any order, and subtracting undoes adding', async () => {
+    await fc.assert(fc.property(anyDecimal, anyDecimal, (a, b) => {
       expect(addDecimals(a, b)).toEqual(addDecimals(b, a));
       expect(compareDecimals(subtractDecimals(addDecimals(a, b), b), a)).toBe(0);
     }), { seed: 2 });
@@ -95,8 +95,8 @@ describe('the only rounding', () => {
     expect(decimalToString(round(frac(n, d), scale))).toBe(text);
   });
 
-  it('is never further than half a unit', () => {
-    fc.assert(fc.property(fc.bigInt({ min: -(10n ** 20n), max: 10n ** 20n }), fc.bigInt({ min: 1n, max: 10n ** 9n }), fc.integer({ min: 0, max: 6 }), (n, d, scale) => {
+  it('is never further than half a unit', async () => {
+    await fc.assert(fc.property(fc.bigInt({ min: -(10n ** 20n), max: 10n ** 20n }), fc.bigInt({ min: 1n, max: 10n ** 9n }), fc.integer({ min: 0, max: 6 }), (n, d, scale) => {
       const value = frac(n, d);
       const error = subtract(fromDecimal(round(value, scale)), value);
       const size = error.n < 0n ? { n: -error.n, d: error.d } : error;

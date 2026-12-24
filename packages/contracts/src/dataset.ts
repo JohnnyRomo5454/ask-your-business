@@ -81,13 +81,13 @@ export type Table = z.infer<typeof Table>;
 
 export const IssueCode = z.enum([
   // where the table is
-  'header_found_below', 'text_above_skipped', 'note_skipped', 'total_skipped', 'repeated_header_skipped', 'sheet_empty', 'sheet_too_complex',
-  'header_missing', 'header_repeated', 'header_cleaned', 'cells_without_column', 'empty_column_skipped',
+  'text_above_skipped', 'note_skipped', 'total_skipped', 'repeated_header_skipped', 'sheet_empty', 'several_tables_in_sheet',
+  'header_missing', 'header_repeated', 'header_cleaned',
   'hidden_rows_included', 'hidden_columns_included', 'hidden_sheet_included', 'merged_cells',
   // what a cell is
-  'encoding_assumed', 'characters_lost', 'spaces_removed', 'value_not_read', 'error_cell', 'formula_without_value',
-  'number_rounded_by_excel', 'number_style_used', 'number_style_unclear', 'two_digit_year', 'currencies_mixed', 'currency_partly_missing',
-  'date_order_used', 'date_order_unclear', 'date_not_possible', 'time_of_day_kept', 'duplicate_rows', 'names_merged',
+  'encoding_assumed', 'spaces_removed', 'value_not_read', 'error_cell', 'formula_without_value',
+  'number_style_used', 'number_style_unclear', 'two_digit_year', 'currencies_mixed', 'currency_partly_missing', 'currency_from_column',
+  'date_order_used', 'date_order_unclear', 'dates_maybe_swapped', 'date_not_possible', 'time_of_day_kept', 'duplicate_rows', 'names_merged',
 ]);
 export type IssueCode = z.infer<typeof IssueCode>;
 

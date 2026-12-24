@@ -41,7 +41,7 @@ function escape(text: string): string {
     .replaceAll('"', '&quot;')
     .replace(/_x[0-9A-Fa-f]{4}_/g, (code) => `_x005F${code}`)
     // Characters that XML does not allow travel the way Excel writes them.
-    // eslint-disable-next-line no-control-regex
+     
     .replace(/[\u0000-\u0008\u000b\u000c\u000d\u000e-\u001f\ufffe\uffff]/g, (character) => `_x${character.charCodeAt(0).toString(16).padStart(4, '0').toUpperCase()}_`);
 }
 
