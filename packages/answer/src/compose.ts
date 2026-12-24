@@ -30,7 +30,9 @@ export function composeAnswer({ plan, result, catalog, language }: { plan: Plan;
 function blockOf(block: Block, setting: Setting): AnswerBlock {
   const { plan, lookup, language } = setting;
   const { winners, last } = ranking(block, setting);
-  const chart = chartOf(setting.result.plan, block, lookup, language, new Set(plan.limit !== null || plan.sort ? winners : []));
+  // What cannot be compared is not drawn next to it either.
+  const drawn = plan.groupBy.length === 0 && startsLate(setting) !== null ? { ...block, before: null } : block;
+  const chart = chartOf(setting.result.plan, drawn, lookup, language, new Set(plan.limit !== null || plan.sort ? winners : []));
   const say = plan.groupBy.length === 0 ? single(block, setting) : plan.groupBy.length === 1 ? grouped(block, setting, winners, last) : crossed(block, setting);
   const headline = plan.groupBy.length === 0 || plan.limit === 1 ? show((plan.limit === 1 ? winners[0]?.now.value : block.total.value) ?? null, block.unit, language) : null;
   return { ...say, headline: headline === '—' ? null : headline, chart, rows: block.total.rows };
@@ -270,7 +272,7 @@ function notesOf(setting: Setting): string[] {
   }
   const start = plan.groupBy.length > 0 ? startsLate(setting) : null;
   if (start !== null) notes.push(en ? `Your file starts on ${sayDay(start, language)}: before that there is nothing to compare with.` : `Tu archivo empieza el ${sayDay(start, language)}: antes de eso no hay con qué comparar.`);
-  if (result.spanBefore) {
+  if (result.spanBefore && startsLate(setting) === null) {
     const text = saySpan(parseIso(result.spanBefore.from) ?? 0, parseIso(result.spanBefore.to) ?? 0, language);
     notes.push(en ? `Compared with ${text}.` : `Comparado con ${text.startsWith('del ') ? `los días ${text}` : `el ${text}`}.`);
   }

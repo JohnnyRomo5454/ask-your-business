@@ -228,7 +228,7 @@ function Total(props: ChartProps) {
   return (
     <div class="total">
       <p class="headline">{block.headline ?? mark.text}</p>
-      {drawn && <div class="track tall"><Bar {...props} mark={{ ...mark, before: null }} index={0} across /></div>}
+      {drawn && <div class={`track tall${mark.size < 1 && !mark.before ? ' whole' : ''}`}><Bar {...props} mark={{ ...mark, before: null }} index={0} across /></div>}
       {drawn && mark.before && mark.before.size > 0 && (
         <div class="past"><div class="track"><span class="fill quiet-fill" style={{ left: `${mark.before.start * 100}%`, width: `${mark.before.size * 100}%` }} /></div><p>{TEXT[language].before}: {mark.before.text}</p></div>
       )}

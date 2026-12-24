@@ -53,6 +53,8 @@ npm run build    # la página para publicar, en apps/web/dist
 npm run e2e      # el recorrido en un navegador (antes: npx playwright install chromium)
 ```
 
+Para tus propios archivos: [del Excel de un cliente a respuestas en las que confía](docs/client-guide.es.md).
+
 La documentación técnica está en inglés, en [`docs`](docs).
 
 Todas las empresas, personas y direcciones son inventadas.

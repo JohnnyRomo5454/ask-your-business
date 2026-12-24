@@ -69,7 +69,9 @@ export function chartOf(plan: Plan, block: Block, lookup: Lookup, language: Lang
   const ticks = ticksFor(least, most);
   const step = ticks.length > 1 ? (ticks[1] ?? 0) - (ticks[0] ?? 0) : 1;
   const low = least < 0 ? Math.min(least, (ticks[0] ?? 0) - (least < (ticks[0] ?? 0) ? step : 0)) : 0;
-  const high = most > 0 ? Math.max(most, ticks.at(-1) ?? 0) : 0;
+  // A percentage alone is a part of the whole bar, and not a full one.
+  const whole = kind === 'number' && unit.kind === 'percent' && least === 0 && most <= 1;
+  const high = whole ? 1 : most > 0 ? Math.max(most, ticks.at(-1) ?? 0) : 0;
   const size = high - low || 1;
   const at = (value: number): number => Math.min(1, Math.max(0, (value - low) / size));
   const zero = at(0);

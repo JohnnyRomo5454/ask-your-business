@@ -66,6 +66,8 @@ npm run e2e      # the tour in a real browser (first: npx playwright install chr
 | AI model, tested with hand-written replies | Done |
 | Demo | Done |
 
+For your own files: [from a client's spreadsheet to answers they trust](docs/client-guide.md).
+
 How it is built: [architecture](docs/architecture.md), [decisions](docs/decisions.md), [reading files](docs/reading.md), [calculating](docs/calculation.md), [understanding questions](docs/evals.md), [writing answers](docs/answers.md), [a real model](docs/ai.md), [the three businesses](docs/samples.md) and [design](docs/design.md).
 
 Every company, person and address is invented.

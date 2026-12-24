@@ -117,6 +117,8 @@ describe('sentences', () => {
     const share = (language: Language, filters: PlanInput['filters']) => first(sampleWorld('cafe', language), { measure: { op: 'share', of: { op: 'sum', column: language === 'en' ? 'sales.total' : 'ventas.total' } }, filters }, language);
     const latte = share('en', [{ op: 'equals', column: 'sales.product', value: 'Latte' }]);
     expect([latte.headline, latte.sentence, latte.detail]).toEqual(['16.3%', '16.3% of what you sold was Latte.', '$7,847.00 out of $48,015.50.']);
+    // The bar is the whole, and the part fills its part.
+    expect(latte.chart.marks[0]?.size).toBeCloseTo(0.163, 3);
     expect(latte.rows).toEqual(first(sampleWorld('cafe', 'en'), { measure: { op: 'sum', column: 'sales.total' }, filters: [{ op: 'equals', column: 'sales.product', value: 'Latte' }] }).rows);
     expect(share('es', [{ op: 'equals', column: 'ventas.forma_de_pago', value: 'Tarjeta' }]).sentence).toBe('El 65.5% de lo que vendiste fue con Tarjeta.');
   });
@@ -135,6 +137,7 @@ describe('sentences', () => {
     const year = { column: 'sales.date', range: { kind: 'relative', unit: 'year', from: 0, to: 0 } } as const;
     const block = first(sampleWorld('cafe', 'en'), { measure: { op: 'sum', column: 'sales.total' }, time: year, compare: 'year_before' }, 'en', '2026-12-13');
     expect(block.detail).toBe('Your file starts on December 1, 2025, so there is not enough to compare with the same days a year before.');
+    expect(block.chart.marks[0]?.before).toBeNull();
   });
 
   it('singular and plural, in both languages', () => {

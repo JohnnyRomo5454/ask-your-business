@@ -150,6 +150,7 @@ polyline { fill: none; stroke-width: 2.5; vector-effect: non-scaling-stroke; str
 .point.near { width: 13px; height: 13px; margin: 0 0 -6.5px -6.5px; outline: 2px solid #fff; }
 .readout { position: absolute; translate: -50% 0; background: var(--ink); color: #fff; border-radius: 0.4rem; padding: 0.25rem 0.7rem; white-space: nowrap; font-size: 0.9rem; pointer-events: none; z-index: 2; }
 
+.total .whole { background: var(--pale); }
 .total { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 0.8rem; min-height: 0; }
 .headline { font: 800 clamp(3rem, 8.4vw, 7.2rem)/0.95 Bricolage, Hanken, sans-serif; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .track.tall { height: clamp(3rem, 12vh, 6.5rem); }
