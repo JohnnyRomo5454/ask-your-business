@@ -4,6 +4,8 @@
 
 Upload a spreadsheet, ask a question in plain words, and see the answer with the exact rows it came from.
 
+**[Try the demo](https://johnnyromo5454.github.io/ask/#en)**
+
 ![A question at the top, the bars that answer it on the right, and on the left the spreadsheet with the 986 rows of the first bar marked](docs/images/demo-en.png)
 
 Three invented businesses are ready to ask: a café, a remodeling company and an online shop. Or use your own Excel or CSV file: it never leaves your browser.

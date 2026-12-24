@@ -4,6 +4,8 @@
 
 Sube una hoja de cálculo, pregunta con palabras normales y mira la respuesta con las filas exactas de donde salió.
 
+**[Prueba la demo](https://johnnyromo5454.github.io/ask/#es)**
+
 ![Arriba una pregunta, a la derecha las barras que la contestan, y a la izquierda la hoja con las 986 filas de la primera barra marcadas](docs/images/demo-es.png)
 
 Hay tres negocios inventados listos para preguntar: una cafetería, una empresa de remodelación y una tienda en línea. O usa tu propio archivo de Excel o CSV: no sale de tu navegador.
