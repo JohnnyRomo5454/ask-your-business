@@ -1,8 +1,8 @@
 import type { Dataset, Language, Report, RowSet } from '@ayb/contracts';
 import { decimalToString, toIso } from '@ayb/exact';
 
-/** Excel runs a cell that starts like this. With a quote in front it is only text. */
-const RISKY = /^[=+\-@\t\r|%]/;
+/** Excel runs a cell that starts like this, also with the wide signs of an Asian keyboard, and some programs skip the blanks before. With a quote in front it is only text. */
+const RISKY = /^[\s\u200b]*[=+\-@|%＝＋－＠]|^[\t\r]/;
 const isNumber = (text: string): boolean => /^-?\d+(\.\d+)?$/.test(text);
 
 export function safeCell(text: string): string {

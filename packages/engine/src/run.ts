@@ -96,7 +96,7 @@ export class Calculation {
       today: toIso(this.#today),
       blocks,
       span: span(this.#spans?.now),
-      soFar: span(this.#spans?.soFar),
+      soFar: span(this.#stillOpen() ? this.#spans?.soFar : null),
       spanBefore: span(this.#spans?.before),
       leftOut: [...this.#leftOut.values()].map(({ why, column, table, rows }) => ({ why, column, rows: { table, rows: [...rows].sort((a, b) => a - b) } })),
     };
@@ -360,7 +360,7 @@ export class Calculation {
     const groups = keys.map((key): Group => {
       const positions = groupers.length > 1 ? [Math.floor(key / width), key % width] : [key];
       const names = positions.map((position, i) => groupers[i]?.keys[position] ?? { kind: 'empty' as const });
-      return { keys: names, now: value('now', key), before: compared ? value('before', key) : null, incomplete: names.some((name) => this.#incomplete(name)) };
+      return { keys: names, now: value('now', key), before: compared ? value('before', key) : null, incomplete: names.some((name, i) => this.#incomplete(name, this.#plan.groupBy[i]?.column ?? '')) };
     });
     if (groupBy.length === 1) {
       this.#order(groups, groupBy[0] as GroupBy);
@@ -400,10 +400,27 @@ export class Calculation {
     return first.flatMap((a) => (second ? second.map((b) => a * width + b) : [a]));
   }
 
-  #incomplete(key: GroupKey): boolean {
+  /** Due dates go past today. If rows after today were counted, saying "up to today" would be false. */
+  #stillOpen(): boolean {
+    const { time, compare } = this.#plan;
+    const now = this.#spans?.now;
+    return !time || !now || compare !== null || !this.#goesPast(time.column, now.to);
+  }
+  /** Whether a date column has something between today and a later day. */
+  #goesPast(column: ColumnRef, to: Day): boolean {
+    let later = this.#later.get(column);
+    if (!later) {
+      later = (this.#source.column(column)?.cells ?? []).filter((cell): cell is Day => typeof cell === 'number' && cell > this.#today);
+      this.#later.set(column, later);
+    }
+    return later.some((day) => day <= to);
+  }
+  readonly #later = new Map<ColumnRef, readonly Day[]>();
+
+  #incomplete(key: GroupKey, column: ColumnRef): boolean {
     if (key.kind !== 'period' || key.period === 'day') return false;
     const [from, to] = [parseIso(key.from) ?? 0, parseIso(key.to) ?? 0];
-    if (from <= this.#today && this.#today < to) return true;
+    if (from <= this.#today && this.#today < to && !this.#goesPast(column, to)) return true;
     const cut = this.#spans?.now;
     return cut !== undefined && (from < cut.from || to > cut.to);
   }

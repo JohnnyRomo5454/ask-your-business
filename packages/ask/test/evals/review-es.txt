@@ -1,0 +1,76 @@
+# 75 questions written without seeing the rules. Each answer was checked against the data. The ones that still get a "no" are here as notes. See docs/evals.md.
+cafe: cuanto vendimos ayer => sum total; time date day -1..-1
+cafe: ¿Cuál es el producto que menos se vende? => ask {sum total; by product; sort value asc; limit 1} {sum qty; by product; sort value asc; limit 1}
+cafe: ventas de panaderia por mes este año => sum total; by date:month; where category=Panadería; time date year 0..0
+cafe: cuantos jugos de naranja vendimos en agosto y cuanta plata fue => ask {sum qty; where product=Jugo de naranja; time date 2026-08-01..2026-08-31} {sum total; where product=Jugo de naranja; time date 2026-08-01..2026-08-31}
+# not answered yet, cafe: que porcentaje de las ventas de noviembre fue con tarjeta
+# not answered yet, cafe: ¿En promedio cuánto vendemos por día los fines de semana?
+cafe: cuál fue el mejor día del año y cuánto se vendió => ask {sum total; by date:weekday; time date year 0..0; sort value desc; limit 1} {sum total; by date:day; time date year 0..0; sort value desc; limit 1}
+cafe: cuánto le gano a cada tostada de aguacate => ask {sum total; where product=Tostada de aguacate} {(sum total - sum cost); where product=Tostada de aguacate}
+cafe: ventas despues de las 3 de la tarde en octubre => sum total; where hour 15..; time date 2026-10-01..2026-10-31
+# not answered yet, cafe: cuanto nos pagan con la app entre semana y cuanto el fin de semana
+cafe: cuánto nos costó lo que vendimos en mayo => sum cost; time date 2026-05-01..2026-05-31
+cafe: q margen nos dejan los sandwiches de jamon => (sum total - sum cost) / sum total; where product=Sándwich de jamón
+cafe: cuántos clientes nuevos vinieron este mes => cannot missing
+cafe: que mesero vendio mas la semana pasada => cannot missing
+cafe: ¿Le subo el precio al latte? => cannot missing
+builder: cuanto me deben en total => (sum inv.amount - sum pay.amount)
+builder: cuanto gastamos en la cocina de la panaderia en mayo => sum exp.amount; where exp.project=Cocina de la panadería; time exp.date 2026-05-01..2026-05-31
+builder: ¿A qué proveedor le hemos pagado más este año? => sum exp.amount; by exp.supplier; time exp.date year 0..0; limit 1
+builder: que facturas se vencen este mes => count inv; time inv.due month 0..0
+# not answered yet, builder: cuánto facturamos en el segundo trimestre vs el tercero
+builder: con cuantos dias de atraso nos paga Marlowe en promedio => average inv.late; where inv.client=Marlowe Dental LLC
+builder: alquiler de equipo por obra => sum exp.amount; by exp.project; where exp.category=Alquiler de equipo
+builder: Cuánta plata nos entró por transferencia este año => sum pay.amount; where pay.method=Transferencia; time pay.date year 0..0
+builder: a harbor lane bakery cuanto le hemos facturado y cuanto hemos gastado en sus obras => ask {sum inv.amount; by inv.project; where inv.client=Harbor Lane Bakery} {sum exp.amount; by exp.project; where proj.client=Harbor Lane Bakery}
+builder: q obra nos dejo mas ganancia => (sum inv.amount - sum exp.amount); by proj.project; limit 1
+builder: cual es la factura mas alta que hemos hecho => max inv.amount
+# not answered yet, builder: ¿Cuántas obras arrancamos este año?
+builder: cuanto nos falta gastar para terminar la bodega => cannot unknown_word
+builder: cuánto pagamos de impuestos el mes pasado => cannot missing
+builder: cuanto llevamos gastado en la obra de pinedale => sum exp.amount; by exp.project; where proj.client=Pinedale Clinic
+shop: cuanto vendimos en diciembre => ask {sum ord.total; time ord.date 2026-12-01..2026-12-31} {sum ord.total; time ord.date 2025-12-01..2025-12-31}
+# not answered yet, shop: por donde vendemos más, la pagina, la feria o qué
+shop: cuantas velas vendimos el mes pasado => sum ord.qty; where ord.product=Vela de cera de abeja; time ord.date month -1..-1
+# not answered yet, shop: ventas de octubre quitando las devoluciones
+shop: ¿Qué porcentaje de los pedidos nos devuelven? => count ret / count ord
+shop: quien es el cliente que mas devuelve cosas => count ret; by ord.customer; limit 1
+shop: cuántas mantas de lana nos ha comprado el Hotel Miralago este año => sum ord.qty; where ord.customer=Hotel Miralago & ord.product=Manta de lana; time ord.date year 0..0
+shop: cuanto gastan en promedio por pedido los de puerto lirio => average ord.total; where cus.city=Puerto Lirio
+shop: en qué ciudad vendemos menos => sum ord.total; by cus.city; sort value asc; limit 1
+shop: pedidos de mas de 500 dolares => ask {count ord; where ord.total 500.1..} {sum ord.total; where ord.total 500.1..}
+shop: lo que menos se vende en la feria => ask {sum ord.total; by ord.product; where ord.channel=Feria; sort value asc; limit 1} {sum ord.qty; by ord.product; where ord.channel=Feria; sort value asc; limit 1}
+shop: Ventas por categoría en el primer semestre => sum ord.total; by ord.category; time ord.date 2026-01-01..2026-06-30
+# not answered yet, shop: cuantos clientes nuevos llegaron en 2025
+shop: cuánta ganancia me quedó en noviembre => cannot missing
+shop: que talla de delantal se vende mas => cannot missing
+cafe: cuanto entro ayer en efectivo => sum total; where pay=Efectivo; time date day -1..-1
+cafe: Vendimos más esta semana o la anterior? => sum total; time date week 0..0; vs previous_period
+cafe: a q hora del dia se nos junta mas gente => sum total; by hour; limit 1
+# not answered yet, cafe: Cuántos croissants salieron en octubre sin contar sábados ni domingos
+# not answered yet, cafe: de lo q vendimos este año que porcentaje fue por la app
+cafe: Cuál fue el día que más vendimos en todo el año y cuánto fue => ask {sum total; by date:weekday; time date year 0..0; sort value desc; limit 1} {sum total; by date:day; time date year 0..0; sort value desc; limit 1}
+cafe: entre julio y septiembre cuánto nos quedó de ganancia con las bebidas comparado con la panadería => (sum total - sum cost); by category; where category=Bebidas|Panadería; time date 2026-07-01..2026-09-30
+cafe: cuanto se nos fue en leche el mes pasado => cannot unknown_word
+cafe: Cuánto vamos a vender en navidad? => cannot prediction
+cafe: cuántos clientes distintos vinieron en noviembre => cannot missing
+# not answered yet, builder: cuantas obras arrancamos este año
+builder: A quién le hemos comprado más material? => sum exp.amount; by exp.supplier; where exp.category=Materiales; limit 1
+builder: cuanto nos pagaron con cheque el mes pasdo => sum pay.amount; where pay.method=Cheque; time pay.date month -1..-1
+# not answered yet, builder: cuántos clientes nos han pagado alguna vez con tarjeta
+# not answered yet, builder: que factura fue la que mas se tardaron en pagarnos
+builder: De julio a septiembre cuánto se nos fue en permisos y alquiler de equipo juntos => sum exp.amount; by exp.category; where exp.category=Alquiler de equipo|Permisos; time exp.date 2026-07-01..2026-09-30
+# not answered yet, builder: cuanto falta por cobrar del segundo piso y para cuando vence
+builder: cuánto ganamos en agosto => cannot not_supported
+builder: Qué obra se nos pasó del presupuesto => cannot missing
+builder: cuánto le debemos a Alder Yard => cannot missing
+shop: quien es el que mas cosas nos devuelve => count ret; by ord.customer; limit 1
+shop: De qué ciudad nos hacen más pedidos => count ord; by cus.city; limit 1
+# not answered yet, shop: en mayo cuantos pedios de la feria no fueron de textiles
+shop: Cuántas ventas pasaron de 100 dólares el mes pasado? => count ord; where ord.total 100.1..; time ord.date month -1..-1
+# not answered yet, shop: por que motivo de devolucion hemos perdido mas plata
+# not answered yet, shop: el Hotel Miralago nos compró más en el primer semestre o en lo que va del segundo
+shop: q producto es el q menos piezas vendio este año => sum ord.qty; by ord.product; time ord.date year 0..0; sort value asc; limit 1
+shop: cuántos clientes nuevos tuvimos este año => cannot missing
+shop: cuanta ganancia nos deja la tetera azul => cannot missing
+shop: A qué clientes me conviene darles descuento? => cannot advice

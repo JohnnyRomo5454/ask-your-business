@@ -33,7 +33,7 @@ export function answerWithRules(question: Question): Reply {
   const all = suggest(question.catalog, reply.language, question.today);
   const wanted = { prediction: /month|mes/, why: /month|mes/ }[reply.reason as 'prediction' | 'why'];
   const [first, ...rest] = wanted ? [...all].sort((a, b) => Number(wanted.test(b.label)) - Number(wanted.test(a.label))) : all;
-  return { ...reply, choices: [first, rest[0]].filter((choice) => choice !== undefined) };
+  return { ...reply, choices: [...reply.choices, first, rest[0]].filter((choice) => choice !== undefined).slice(0, 2) };
 }
 
 export const rulesPlanner: Planner = {

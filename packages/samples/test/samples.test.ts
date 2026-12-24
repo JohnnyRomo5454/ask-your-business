@@ -84,6 +84,14 @@ describe('the hidden stories', () => {
     expect((found.wood[0] ?? 0) - (found.wood[1] ?? 0)).toBeGreaterThan(((found.spent[0] ?? 0) - (found.spent[1] ?? 0)) / 2);
   });
 
+  it('nobody spends on a project before it starts', () => {
+    const { sheets } = makeSample('builder', 'en');
+    const rows = (name: string) => (sheets.find((sheet) => sheet.name === name)?.rows ?? []).slice(1);
+    const days = (cell: unknown): number => Number((cell as { number: string }).number);
+    const starts = new Map(rows('Projects').map((row) => [row[0], days(row[2])]));
+    expect(rows('Expenses').filter((row) => days(row[0]) < (starts.get(row[1] ?? null) ?? 0))).toEqual([]);
+  });
+
   it('of the shop', () => {
     expect(found.apronReturns.length * 5).toBeGreaterThan(found.aprons);
     expect(found.hotel * 5).toBeGreaterThan(found.shopTotal);

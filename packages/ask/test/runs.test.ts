@@ -22,7 +22,7 @@ function engine(id: SampleId, language: Language): Engine {
 }
 
 describe('every plan runs', () => {
-  it.each(['en', 'es', 'fresh-en', 'fresh-es'])('of %s: also the ones behind each choice', (name) => {
+  it.each(['en', 'es', 'fresh-en', 'fresh-es', 'review-en', 'review-es'])('of %s: also the ones behind each choice', (name) => {
     const language = name.endsWith('es') ? 'es' as const : 'en' as const;
     let previous: Reply | null = null;
     for (const one of readCases(name, language)) {

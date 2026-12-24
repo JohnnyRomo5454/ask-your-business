@@ -1,16 +1,18 @@
-import { Plan, tableOf, type CannotReason, type CatalogColumn, type CatalogTable, type ColumnRef, type Filter, type GroupBy, type Language, type Measure, type Question, type Reply, type Role, type SimpleMeasure, type TableId, type TimeRange } from '@ayb/contracts';
+import { Plan, tableOf, type CannotReason, type Choice, type CatalogColumn, type CatalogTable, type ColumnRef, type Filter, type GroupBy, type Language, type Measure, type Question, type Reply, type Role, type SimpleMeasure, type TableId, type TimeRange } from '@ayb/contracts';
 import { parseIso, type Day, type DayRange, type Period } from '@ayb/exact';
 import { basesOf, Facts } from './facts.ts';
 import { languageOf, type Concept } from './lexicon.ts';
 import { Line } from './line.ts';
 import { both, isoDay, ROLE_NAMES, sayCannot, sayDay, sayRange, type Both } from './say.ts';
-import { Names, scan, type Item, type Place, type ValueMatch } from './scan.ts';
+import { Names, plain, scan, type Item, type Place, type ValueMatch } from './scan.ts';
 import { daysOf, previousRange, relation, saysMonth, TimeReader } from './time.ts';
 
 /** Stops the reading: this question has no plan, and this is why. */
 class Cannot extends Error {
   readonly reason: CannotReason;
   readonly about: Both;
+  /** What can be shown instead, when there is something close. */
+  instead: { readonly label: Both; readonly draft: Draft } | null = null;
   constructor(reason: CannotReason, about: Both = both('', '')) {
     super(reason);
     this.reason = reason;
@@ -59,6 +61,11 @@ const ROWS = ['orders', 'invoices', 'payments', 'tickets'] as const satisfies re
 const PAID = /^(?:paid|pagad[oa]s?|cobrad[oa]s?|settled|closed)$/i;
 const LATE = /^(?:overdue|past due|late|vencid[oa]s?|atrasad[oa]s?)$/i;
 
+/** "How many people" are customers. Without this, their orders would be counted, and that is another number. */
+const countPeople = (text: string): string => text
+  .replace(/\bhow many (?:different )?(?:people|ppl|persons|folks)\b/gi, 'how many customers')
+  .replace(/cu[aá]nta gente|cu[aá]ntas personas/gi, 'cuántos clientes');
+
 const isNumeric = (column: CatalogColumn): boolean => column.type === 'number' || column.type === 'money' || column.type === 'percent';
 
 const plural = (text: string): boolean => /(?:s|quienes)$/i.test(text.trim()) && !/(?:^|\s)(?:mas|menos|mes|sales?)$/i.test(text.trim());
@@ -79,6 +86,8 @@ export class Interpreter {
   /** "over $500" goes with each sale. With "customers", it would go with each customer, and a plan cannot say that. */
   #bounded = false;
   #bareGroup = false;
+  /** "who have we paid": the money goes out. */
+  #paying = false;
   /** "customers" in "customers by city": what is counted, and not one more way to cut. */
   #listed: { role: Role; at: number } | null = null;
 
@@ -86,7 +95,7 @@ export class Interpreter {
     this.#question = question;
     this.#facts = facts;
     this.#today = parseIso(question.today) ?? 0;
-    const { items, words } = scan(question.text, names);
+    const { items, words } = scan(countPeople(question.text), names);
     this.#line = new Line(items);
     this.language = languageOf(words) ?? question.language;
   }
@@ -102,7 +111,17 @@ export class Interpreter {
       return { kind: 'clarify', language: this.language, question: fork.question[this.language], choices };
     } catch (error) {
       if (!(error instanceof Cannot)) throw error;
-      return { kind: 'cannot', language: this.language, reason: error.reason, text: sayCannot(error.reason, error.about[this.language], this.language), choices: [] };
+      return { kind: 'cannot', language: this.language, reason: error.reason, text: sayCannot(error.reason, error.about[this.language], this.language), choices: this.#instead(error) };
+    }
+  }
+
+  #instead({ instead }: Cannot): Choice[] {
+    if (!instead) return [];
+    try {
+      return [{ label: instead.label[this.language], plan: this.#build(instead.draft) }];
+    } catch (error) {
+      if (error instanceof Cannot) return [];
+      throw error;
     }
   }
 
@@ -117,13 +136,16 @@ export class Interpreter {
     filters.push(...values.filters, ...this.#hours(), ...this.#holes());
 
     const superlative = (line.has('least') && !this.#leastIsMinus()) || line.has('cheap') ? 'least' : line.has('most', 'busiest', 'best_seller', 'expensive') ? 'most' : null;
-    const groups = this.#groups(superlative !== null, [...values.roles], values.columns);
+    const groups = this.#groups(superlative !== null, [...values.roles], values.columns, values.versus);
     if (superlative && groups.length === 0 && !this.#dayAsked && this.#forks.length === 0) this.#implied(groups);
     if (values.versus && groups.length === 0) groups.push(this.#byRole(values.versus));
     // "break it down by hour" is not a fall.
     if (line.items.some((item) => /^(?:break|split)$/i.test(item.text))) line.use(...line.find('fell').filter((i) => /^down$/i.test(line.items[i]?.text ?? '')));
     const movement = line.has('fell') ? 'fell' : line.has('rose') ? 'rose' : null;
-    const measure = this.#measure(filters, groups, superlative) ?? this.#countOfNoun(groups);
+    const twoAsked = line.has('how_many') && line.take('how_much');
+    const forks = this.#forks.length;
+    const measure = this.#elsewhere(this.#measure(filters, groups, superlative) ?? this.#countOfNoun(groups), filters, superlative, groups);
+    if (twoAsked && measure && this.#forks.length === forks) this.#oneAtATime(measure);
 
     if (this.#bounded && this.#bareGroup) throw new Cannot('not_supported', both('only the ones over or under an amount. I can show them all in order', 'solo los que pasan de una cantidad. Puedo mostrarlos todos en orden'));
     if (superlative === 'least' && line.has('most') && groups.length > 0) this.#forks.push({
@@ -140,10 +162,16 @@ export class Interpreter {
     draft = this.#movement(draft, movement);
     if (line.take('trend') && groups.length === 0) draft = { ...draft, groups: [this.#overTime(time)] };
 
+    // An average or a count that nobody made: any other number would be the answer to another question.
+    const counting = measure !== null && ['count', 'count_distinct'].some((op) => JSON.stringify(measure).includes(`"${op}"`));
+    const averaging = measure?.op === 'average' || measure?.op === 'ratio';
+    const units = this.#facts.columnIn(this.#facts.sales, 'quantity')?.ref;
+    const counted = counting || averaging || (measure?.op === 'sum' && (measure.column === units || !this.#facts.catalog.tables.some((table) => table.mainAmount === measure.column)));
+    for (const i of line.find(...(averaging || !measure ? [] : ['average'] as const), ...(counted || !measure || this.#forks.length > 0 ? [] : ['how_many'] as const))) throw new Cannot('not_supported', this.#unread(line.items[i]?.text ?? ''));
     // Words that only ask, once everything else is explained.
     line.take('how_much', 'how_many', 'which', 'who', 'list', 'overall', 'also', 'this', 'how_was', 'units', 'average', 'each');
     if (groups.length > 0) line.take('when');
-    this.#leftovers();
+    this.#leftovers(draft);
     return this.#follow(draft);
   }
 
@@ -179,12 +207,20 @@ export class Interpreter {
     const timeRole = due ? 'due_date' as const : 'main' as const;
     if (due) line.take('due', 'next');
     const [first, second, third] = moments;
+    if (!first && line.has('most', 'least')) {
+      // "the best day of the year" is of this one.
+      const [year] = line.find('unit_year').filter((i) => /^(?:del|the)$/i.test(line.items[i - 1]?.text ?? '') || line.is(i - 1, 'overall') || line.is(i - 2, 'overall'));
+      if (year !== undefined) {
+        line.use(year);
+        return { time: { kind: 'relative', unit: 'year', from: 0, to: 0 }, compare: null, timeRole: due ? 'due_date' : 'main' };
+      }
+    }
     if (third) throw new Cannot('not_supported', both('more than two dates at once', 'más de dos fechas a la vez'));
     // "from croissants" is not a date.
     line.use(...line.find('since').filter((i) => /^from$/i.test(line.items[i]?.text ?? '')));
     const [yearBefore, periodBefore] = [line.take('year_before'), line.take('period_before')];
     // "more than last month": the amounts were already read, so this "more than" is about time.
-    const compared = line.take('compared') || (first !== undefined && line.take('over', 'under')) || (yearBefore && first !== undefined);
+    const compared = line.take('compared') || ((second !== undefined || (first !== undefined && (periodBefore || line.has('last')))) && line.has('most', 'least') && line.take('or_and')) || (first !== undefined && line.take('over', 'under')) || (yearBefore && first !== undefined);
     if (compared && !line.has('which', 'who', ...ROLES)) line.take('most', 'least');
     if (!first) {
       if (yearBefore) return { time: { kind: 'relative', unit: 'month', from: 0, to: 0 }, compare: 'year_before', timeRole };
@@ -411,13 +447,17 @@ export class Interpreter {
     line.items.forEach((item, i) => {
       if (line.at(i)?.kind !== 'number' || item.kind !== 'number') return;
       const match = /^(\d{1,2})(?::00)?(am|pm)?$/.exec(item.digits);
-      const half = match?.[2] ?? (/^(?:am|pm)$/i.test(line.items[i + 1]?.text ?? '') ? line.items[i + 1]?.text.toLowerCase() : undefined);
+      // "3 pm", "las 3 de la tarde".
+      const [one, two, three] = [1, 2, 3].map((step) => plain(line.items[i + step]?.text ?? ''));
+      const spoken = one === 'de' && two === 'la' ? { tarde: 'pm', noche: 'pm', manana: 'am', madrugada: 'am' }[three ?? ''] : undefined;
+      const half = match?.[2] ?? (one === 'am' || one === 'pm' ? one : spoken);
       const before = line.items[i - 1]?.text.toLowerCase() ?? '';
       if (!match || (!half && !/^(?:at|a las|las|a la)$/.test(before))) return;
       const hour = half ? (Number(match[1]) % 12) + (half === 'pm' ? 12 : 0) : Number(match[1]);
-      line.use(i, ...(match[2] || !half ? [] : [i + 1]));
-      const [after, until] = [line.is(i - 1, 'after', 'since'), line.is(i - 1, 'until')];
-      if (after || until) line.use(i - 1);
+      line.use(i, ...(match[2] || !half ? [] : spoken ? [i + 1, i + 2, i + 3] : [i + 1]));
+      const from = line.items[i - 1]?.kind === 'silent' ? i - 2 : i - 1;
+      const [after, until] = [line.is(from, 'after', 'since'), line.is(from, 'until')];
+      if (after || until) line.use(from);
       filters.push({
         role: 'hour',
         make: (bases) => {
@@ -459,7 +499,7 @@ export class Interpreter {
 
   // ---- groups
 
-  #groups(superlative: boolean, filtered: readonly Role[], named: readonly ColumnRef[]): GroupSpec[] {
+  #groups(superlative: boolean, filtered: readonly Role[], named: readonly ColumnRef[], versus: Role | null): GroupSpec[] {
     const line = this.#line;
     const groups: GroupSpec[] = [];
     let lastBy = -5;
@@ -497,10 +537,16 @@ export class Interpreter {
       } else if (concept && ROLE_OF[concept]) {
         const role = ROLE_OF[concept];
         if (line.is(before, 'how_many')) return;
+        // "who returns the most stuff": the stuff is not another way to cut.
+        if (concept === 'product' && /^(?:cosas?|things?|stuff)$/i.test(item.text) && !by && (line.has('who') || (!line.is(before, 'which', 'most', 'least') && line.has(...ROLES.filter((one) => one !== 'product'))))) return line.use(i);
         if (!by && filtered.includes(role)) return line.use(i);
         if (!by && concept === 'reason' && !asked) return;
-        if (!by && !asked && !plural(item.text)) return;
+        // "any job", and "la obra de Pinedale", who has two.
+        const any = /^(?:any|algun|alguna)$/i.test(line.items[before]?.text ?? '');
+        const whose = /^(?:de|del|of|for)$/i.test(line.items[i + 1]?.text ?? '') && line.items[line.next(i, 2)]?.kind === 'value';
+        if (!by && !asked && !plural(item.text) && !any && !whose) return;
         note();
+        if (any || whose) this.#many = true;
         this.#bareGroup ||= !by;
         if (!by && !asked) this.#listed = { role, at: groups.length };
         add(this.#byRole(role), ...used);
@@ -515,12 +561,24 @@ export class Interpreter {
         }
       }
     });
+    // "Crew A or Crew B, who…?" asks about those two.
+    if (groups.length === 0 && versus && line.has('who')) {
+      this.#many = true;
+      add(this.#byRole(versus), ...line.find('who'));
+    }
     if (groups.length === 0 && line.has('who')) {
       const [at = 0] = line.find('who');
       this.#many = !superlative || plural(line.items[at]?.text ?? '');
       // "who do we sell to" and "¿a quién le vendo?" are about the customer.
       const buyer = /^a /i.test(line.items[at]?.text ?? '') || /\bsell\w*\b.*\bto\b/i.test(this.#question.text);
-      if (line.has('sell') && buyer) add(this.#byRole('customer'), at);
+      // "Who have we paid the most?" is a supplier, and "who has paid us the most?" a customer.
+      const text = plain(this.#question.text);
+      const paying = /\b(?:we|i|weve|ive)(?: have)? (?:buy|bought|pay|paid|spend|spent)\b/.test(text) || /\bquien(?:es)? les?\b.*\b(?:compr|pag|gast)(?:o|e|amos|ado|imos)\b/.test(text);
+      if (paying) {
+        this.#paying = true;
+        add(this.#byRole('supplier'), at);
+      }
+      else if (line.has('sell') && buyer) add(this.#byRole('customer'), at);
       else if (line.has('sell') && this.#facts.has('person')) add(this.#byRole('person'), at);
       else if (line.has('sell')) throw new Cannot('missing', this.#roleName('person'));
       else add(this.#byRole(!this.#facts.has('customer') && this.#facts.has('person') ? 'person' : 'customer'), at);
@@ -549,6 +607,7 @@ export class Interpreter {
       groups.push(this.#byRole('product'));
     } else if (line.has('which') && line.has('sell') && !line.has('sales', ...ROWS)) groups.push(this.#byRole('product'));
     else if (line.has('which') && line.has('spend') && !line.has('sales')) groups.push(this.#byRole('category'));
+    else if (line.has('which') && line.has('give_back', 'refund')) groups.push(this.#byRole('product'));
   }
 
   #before(i: number): number {
@@ -654,6 +713,16 @@ export class Interpreter {
     if (line.has('late') || (line.has('takes') && line.has('receive'))) {
       const column = facts.catalog.tables.map((table) => facts.columnIn(table, 'days_late')).find((one) => one !== null);
       if (!column) throw new Cannot('missing', this.#roleName('days_late'));
+      const invoices = facts.catalog.tables.find((table) => table.columns.includes(column));
+      const [asked = -1] = line.find('how_many');
+      if (invoices && line.is(line.next(asked), 'invoices', 'orders', 'payments')) {
+        // "How many were paid late" are the ones with at least one day.
+        filters.push({ role: 'days_late', make: () => ({ op: 'between', column: column.ref, min: '1', max: null, not: false }) });
+        const status = facts.columnIn(invoices, 'status')?.values.find((value) => PAID.test(value));
+        if (line.has('receive') && status) filters.push(this.#isOneOf('status', [status], false));
+        line.take('late', 'receive', 'invoices', 'orders', 'payments', 'how_many');
+        return rowsOf(invoices);
+      }
       line.take('late', 'takes', 'receive', 'average', 'invoices', 'how_many', 'unit_day', 'each');
       return { op: 'average', column: column.ref };
     }
@@ -688,10 +757,16 @@ export class Interpreter {
       const expenses = facts.tableWith('expense');
       const spend = line.take('spend');
       const cost = line.take('cost');
+      // "what did it cost us, what we sold in May"
+      if (cost && !spend && facts.columnIn(sales, 'cost')) line.take('sell', 'sales');
       const together = spend && line.has('sales', 'sell');
       const own = facts.columnIn(sales, 'cost');
       // What a customer spends is what we sell.
-      if (spend && !cost && !expenses && (line.has('customer', 'who') || line.said.has('customer') || line.said.has('who') || filters.some((filter) => filter.role === 'customer'))) return revenue();
+      if (spend && !cost && !expenses && (line.has('customer', 'who') || line.said.has('customer') || line.said.has('who') || filters.some((filter) => filter.role === 'customer' || filter.role === 'place') || line.items.some((item) => /^(?:gastan|gastaron|spends)$/i.test(item.text)))) {
+        const each = line.take('average');
+        line.take('orders', 'sales', 'tickets');
+        return each && amount ? { op: 'average', column: amount } : revenue();
+      }
       const measure: Measure | null = expenses?.mainAmount ? (counted ? rowsOf(expenses) : this.#single(expenses.mainAmount, superlative, groups)) : own ? sum(own.ref) : null;
       if (!measure) throw new Cannot('missing', spend ? both('expenses', 'gastos') : this.#roleName('cost'));
       if (together) {
@@ -703,7 +778,7 @@ export class Interpreter {
 
     // Paying a supplier is spending.
     const expense = facts.tableWith('expense');
-    if (line.has('receive') && expense?.mainAmount && (filters.some((filter) => filter.role === 'supplier') || (line.said.has('supplier') || line.has('supplier')))) {
+    if (line.has('receive') && expense?.mainAmount && (filters.some((filter) => filter.role === 'supplier') || this.#paying || line.said.has('supplier') || line.has('supplier'))) {
       line.take('receive', 'sales');
       return this.#single(expense.mainAmount, superlative, groups);
     }
@@ -720,6 +795,33 @@ export class Interpreter {
       return amount ? { op: 'average', column: amount } : revenue();
     }
     return this.#sold(filters, groups, superlative, counted, revenue, rowsOf);
+  }
+
+  /** "Permits for the kitchen job": without a verb, what only the expenses have is an expense, and what only the payments have is a payment. */
+  #elsewhere(measure: Measure | null, filters: readonly FilterSpec[], superlative: 'most' | 'least' | null, groups: readonly GroupSpec[]): Measure | null {
+    const { sales } = this.#facts;
+    const named = this.#line.said.has('sales') || this.#line.said.has('sell');
+    if (filters.length === 0 || !sales || (measure !== null && (named || JSON.stringify(measure) !== JSON.stringify({ op: 'sum', column: sales.mainAmount })))) return measure;
+    const reaches = (table: CatalogTable): boolean => filters.every((filter) => {
+      try {
+        filter.make([table.table]);
+        return true;
+      } catch (error) {
+        if (error instanceof Cannot) return false;
+        throw error;
+      }
+    });
+    if (reaches(sales)) return measure;
+    const others = [this.#facts.tableWith('expense'), this.#facts.tableWith('payment')].filter((table) => table !== null && table.mainAmount !== null && reaches(table));
+    const [other] = others;
+    return others.length === 1 && other?.mainAmount ? this.#single(other.mainAmount, superlative, groups) : measure;
+  }
+
+  /** "How many did we sell, and how much money was it?" is two questions. */
+  #oneAtATime(measure: Measure): void {
+    const [base = ''] = basesOf(measure);
+    const money = this.#facts.table(base)?.mainAmount;
+    if (money) this.#forkMeasure(both('One at a time. Which one first?', 'De a una. ¿Cuál primero?'), [[both('How many', 'Cuántos'), measure], [both('How much money', 'Cuánto dinero'), { op: 'sum', column: money }]]);
   }
 
   /** "customers by city" counts customers. */
@@ -908,6 +1010,10 @@ export class Interpreter {
     if (!column) return null;
     line.use(index);
     line.take('how_many', 'how_much', 'units');
+    if (column.role === 'days_late') {
+      line.take('receive', 'invoices', 'unit_day', 'average');
+      return { op: 'average', column: column.ref };
+    }
     if (line.take('average') || column.type === 'percent') return { op: 'average', column: column.ref };
     return this.#single(column.ref, superlative, groups);
   }
@@ -987,7 +1093,7 @@ export class Interpreter {
       || this.#line.items.some((item, i) => this.#line.at(i) === undefined && (item.kind === 'month' || item.kind === 'iso' || item.kind === 'slashed' || item.kind === 'quarter'));
   }
 
-  #leftovers(): void {
+  #leftovers(draft: Draft): void {
     const rest = this.#line.rest();
     const [first] = rest;
     if (!first) return;
@@ -996,11 +1102,22 @@ export class Interpreter {
     if (word.kind === 'word') throw new Cannot('unknown_word', about);
     if (word.kind === 'concept') {
       if (word.id === 'not' || word.id === 'except' || word.id === 'empty_words') throw new Cannot('not_supported', both('what is not there. I can only show what is', 'lo que no está. Solo puedo mostrar lo que sí está'));
-      if (word.id === 'share') throw new Cannot('not_supported', both('a percentage of the total. I can show every part', 'un porcentaje del total. Puedo mostrar cada parte'));
+      if (word.id === 'share') {
+        const cannot = new Cannot('not_supported', both('a percentage of the total. I can show every part', 'un porcentaje del total. Puedo mostrar cada parte'));
+        const [part, ...others] = draft.filters;
+        if (part && draft.groups.length === 0 && rest.length === 1) {
+          const name = this.#roleName(part.role);
+          cannot.instead = { label: both(`Every part, by ${name.en}`, `Cada parte, por ${name.es}`), draft: { ...draft, measure: draft.measure ?? (this.#facts.sales?.mainAmount ? { op: 'sum', column: this.#facts.sales.mainAmount } : null), filters: others, groups: [this.#byRole(part.role)] } };
+        }
+        throw cannot;
+      }
       const role = ROLE_OF[word.id];
       if (role && !this.#facts.has(role)) throw new Cannot('missing', this.#roleName(role));
     }
-    throw new Cannot('not_supported', both(`I did not understand “${word.text}”`, `no entendí «${word.text}»`));
+    throw new Cannot('not_supported', this.#unread(word.text));
+  }
+  #unread(text: string): Both {
+    return both(`I did not understand “${text}”`, `no entendí «${text}»`);
   }
 
   /** "and in March?", "only Ana's", "by week": the question before, with this changed. */

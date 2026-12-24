@@ -90,7 +90,7 @@ export function builderRecords(): { invoices: Invoice[]; payments: Payment[]; ex
       while (left > 0) {
         const category = random.weighted([50, 34, 11, 5]);
         const piece = Math.min(left, random.between(180, 1900) * 100 + random.below(100));
-        const when = Math.min(LAST_WEEK - 8, Math.max(FIRST, date - random.below(28)));
+        const when = Math.min(LAST_WEEK - 8, Math.max(FIRST, project.start, date - random.below(28)));
         expenses.push({ date: when, project: index, category, supplier: random.pick(SUPPLIERS[category] ?? ['']), amount: piece });
         left -= piece;
       }

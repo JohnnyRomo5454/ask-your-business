@@ -107,6 +107,12 @@ const sum = { op: 'sum', column: 'things.total' } as const;
 const WEEK = { column: 'things.date', range: { kind: 'relative', unit: 'week', from: 0, to: 0 } } as const;
 
 describe('sentences', () => {
+  it('an invoice that is due in December is not an invoice of December', () => {
+    const say = (language: Language, table: string, due: string): string => first(sampleWorld('builder', language), { measure: { op: 'count', table }, time: { column: due, range: { kind: 'absolute', from: '2026-12-01', to: '2026-12-31' } } }, language, '2026-12-10').sentence;
+    expect(say('en', 'invoices', 'invoices.due_date')).toBe('There were 4 invoices due in December 2026.');
+    expect(say('es', 'facturas', 'facturas.vencimiento')).toBe('Hubo 4 facturas con vencimiento en diciembre de 2026.');
+  });
+
   it('singular and plural, in both languages', () => {
     const one = smallWorld([...SALES, ['2026-12-10', 'Tea', '$3.00', '$1.00', '1']]);
     const two = smallWorld([...SALES, ['2026-12-10', 'Tea', '$3.00', '$1.00', '1'], ['2026-12-11', 'Tea', '$3.00', '$1.00', '1']]);

@@ -34,6 +34,36 @@ describe('the 60 questions of somebody else', () => {
   });
 });
 
+describe('the 150 questions of the last review', () => {
+  it.each(['en', 'es'] as const)('in %s: what was answered then is still answered the same', (language) => {
+    const result = score(readCases(`review-${language}`, language), (one) => ask(one.world, language, one.text), briefReply);
+    expect(result.wrong.map((one) => `${one.case.text}: ${one.got}`)).toEqual([]);
+  });
+});
+
+/** In the review, these got the answer to another question, said with confidence. */
+describe('questions that were taken for another one', () => {
+  it.each<[SampleId, Language, string, string]>([
+    ['builder', 'en', 'crew a vs crew b, who have we paid more', 'sum exp.amount; by exp.supplier; where exp.supplier=Crew A|Crew B; limit 5'],
+    ['builder', 'en', 'how many invoices got paid late', 'count inv; where inv.late 1.. & inv.status=Paid'],
+    ['builder', 'en', 'who have we paid the most', 'sum exp.amount; by exp.supplier; limit 1'],
+    ['builder', 'en', 'who has paid us the most', 'sum pay.amount; by inv.client; limit 1'],
+    ['builder', 'en', 'how much money came in from Marlowe Dental', 'sum pay.amount; where inv.client=Marlowe Dental LLC'],
+    ['shop', 'en', 'who have we paid the most', 'cannot missing'],
+    ['shop', 'en', 'how many people bought in november', 'count_distinct ord.customer; time ord.date 2026-11-01..2026-11-30'],
+    ['shop', 'es', 'cuánta gente compró en noviembre', 'count_distinct ord.customer; time ord.date 2026-11-01..2026-11-30'],
+    ['cafe', 'en', 'how many people came in november', 'cannot missing'],
+    ['shop', 'es', 'quien es el que mas cosas nos devuelve', 'count ret; by ord.customer; limit 1'],
+    ['cafe', 'es', 'cuantos latte vendimos y cuanta plata fue', 'ask {sum qty; where product=Latte} {sum total; where product=Latte}'],
+    ['builder', 'en', 'how many invoices in june and how much money', 'ask {count inv; time inv.date 2026-06-01..2026-06-30} {sum inv.amount; time inv.date 2026-06-01..2026-06-30}'],
+  ])('%s, %s: %s', (id, language, text, expected) => expect(briefReply(ask(id, language, text))).toBe(expected));
+
+  it('a share of the total cannot be said, and the offer is the one thing that shows it', () => {
+    const reply = ask('cafe', 'en', 'what percentage of sales is paid by card');
+    expect(reply.kind === 'cannot' && reply.choices.map((choice) => `${choice.label}: ${brief(choice.plan)}`)[0]).toBe('Every part, by payment method: sum total; by pay');
+  });
+});
+
 describe('questions that look like another one', () => {
   it.each<[SampleId, string, string]>([
     ['shop', 'customers with more than $500', 'cannot not_supported'],

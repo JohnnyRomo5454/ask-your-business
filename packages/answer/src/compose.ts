@@ -39,10 +39,16 @@ function blockOf(block: Block, setting: Setting): AnswerBlock {
 /** " of Latte in March 2026", and "up to the 13th" when the month is not over. */
 function scopeOf({ plan, result, lookup, language, topic }: Setting, without = -1): string {
   const filters = sayFilters(plan.filters.filter((_, index) => index !== without), lookup, language, topic);
-  const when = sayWhen(plan.time?.range ?? null, result.span, language);
+  const when = `${due(plan, lookup, language)}${sayWhen(plan.time?.range ?? null, result.span, language)}`;
   if (!when || !result.soFar) return `${filters}${when}`;
   const until = sayDay(parseIso(result.soFar.to) ?? 0, language, false);
   return `${filters}${when}, ${language === 'en' ? `up to ${until},` : `hasta el ${until},`}`;
+}
+
+/** "Due in December" is not "in December": the sentence says which of the two dates was read. */
+function due(plan: Plan, lookup: Lookup, language: Language): string {
+  if (!plan.time || lookup.role(plan.time.column) !== 'due_date') return '';
+  return language === 'en' ? ' due' : ' con vencimiento';
 }
 
 /** A sentence cannot end in ",." when the period is not over. */

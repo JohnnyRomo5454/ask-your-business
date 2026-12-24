@@ -1,0 +1,76 @@
+# 75 questions written without seeing the rules. Each answer was checked against the data. The ones that still get a "no" are here as notes. See docs/evals.md.
+cafe: how much did we sell last month => sum total; time date month -1..-1
+cafe: Whats my best selling product => ask {sum total; by product; limit 1} {sum qty; by product; limit 1}
+cafe: How many croissants did we sell in june? => sum qty; where product=Croissant; time date 2026-06-01..2026-06-30
+# not answered yet, cafe: average ticket on saturdays vs sundays
+# not answered yet, cafe: what % of sales is paid in cash
+cafe: slowest day of the week? => sum total; by date:weekday; sort value asc; limit 1
+cafe: which hour is the busiest and how much do we make in it => ask {sum total; by hour; limit 1} {(sum total - sum cost); by hour; limit 1}
+cafe: profit on cold brew this year => (sum total - sum cost); where product=Cold brew; time date year 0..0
+cafe: did we do better in october or november?? => ask {sum total; time date 2026-11-01..2026-11-30; vs previous_period} {sum qty; time date 2026-11-01..2026-11-30; vs previous_period}
+cafe: top 3 things by profit since september => (sum total - sum cost); by product; time date 2026-09-01..2026-12-13; limit 3
+cafe: lattes last week compared to the week before => ask {sum total; where product=Latte; time date week -1..-1; vs previous_period} {sum qty; where product=Latte; time date week -1..-1; vs previous_period}
+# not answered yet, cafe: How many avocado toasts do we go thru on a normal sunday? trying to figure out how much bread to order
+cafe: how much rent did I pay in november => cannot missing
+cafe: will we sell more this january than last january => cannot prediction
+cafe: are we doing better than before => cannot not_supported
+builder: who hasnt paid me yet => (sum inv.amount - sum pay.amount); by inv.client
+builder: How much did we spend on materials last month? => sum exp.amount; where exp.category=Materials; time exp.date month -1..-1
+builder: which job has cost us the most so far => sum exp.amount; by exp.project; limit 1
+builder: are we losing money on any job? => (sum inv.amount - sum exp.amount); by proj.project; sort value asc; limit 5
+builder: how much has pinedale clinic paid us in total => sum pay.amount; where inv.client=Pinedale Clinic
+# not answered yet, builder: biggest single expense this year and who was it to
+# not answered yet, builder: what percent of our spending goes to labor
+builder: Average invoice size by client => average inv.amount; by inv.client
+builder: crew a vs crew b, who have we paid more since july => sum exp.amount; by exp.supplier; where exp.supplier=Crew A|Crew B; time exp.date 2026-07-01..2026-12-13; limit 5
+builder: how many invoices got paid late => count inv; where inv.late 1.. & inv.status=Paid
+builder: checks we recieved in october, how much => sum pay.amount; where pay.method=Check; time pay.date 2026-10-01..2026-10-31
+builder: permits for the treatment rooms job - total? => sum exp.amount; where exp.category=Permits & exp.project=Treatment rooms
+builder: How many hours did Crew B work in March => cannot missing
+builder: when is marlowe going to pay F-1039 => cannot prediction
+builder: who's our best client => sum inv.amount; by inv.client; limit 1
+shop: how many orders did we get this week => count ord; time ord.date week 0..0
+shop: whos my biggest customer => sum ord.total; by ord.customer; limit 1
+shop: top 5 customers last quarter not counting hotel miralago => sum ord.total; by ord.customer; where not ord.customer=Hotel Miralago; time ord.date quarter -1..-1; limit 5
+shop: What do people return the most? => count ret; by ord.product; limit 1
+# not answered yet, shop: newsletter vs street fair sales over the summer
+shop: avg order value on the website => average ord.total; where ord.channel=Website
+shop: how many ppl from Fennwick have bought something since october => count_distinct ord.customer; where cus.city=Fennwick; time ord.date 2026-10-01..2026-12-13
+shop: Refunds in november, total $ => sum ret.refund; time ret.date 2026-11-01..2026-11-30
+shop: return rate for the linen aprons => count ret / count ord; where ord.product=Linen apron
+shop: did the wool throw sell more in feb or march => sum ord.total; where ord.product=Wool throw; time ord.date 2026-03-01..2026-03-31; vs previous_period
+# not answered yet, shop: any customers who havent ordered since september?
+# not answered yet, shop: how much have we lost on stuff that arrived broken
+shop: how many blue teapots do i have left in stock => cannot missing
+shop: How much did I spend on instagram ads last month? => cannot missing
+shop: how much has thistlewood spent with us => ask {sum ord.total; where ord.customer=Anton Thistlewood} {sum ord.total; where ord.customer=Bruno Thistlewood} {sum ord.total; where ord.customer=Celia Thistlewood}
+cafe: what did we take in last saterday => sum total; time date 2026-12-12..2026-12-12
+# not answered yet, cafe: How many lattes did we actually sell in november? cups, not tickets
+cafe: how many tickets went over $20 this year => count sales; where total 20.01..; time date year 0..0
+# not answered yet, cafe: which item leaves us the smallest cut of what we charge for it?
+cafe: Did we clear more after costs in October or in November, and by how much => (sum total - sum cost); time date 2026-11-01..2026-11-30; vs previous_period
+# not answered yet, cafe: whats our deadest day of the week, on average
+# not answered yet, cafe: last month did we bring in more before 10am or from 2pm on?
+cafe: how much coffee did we sell in december => cannot missing
+cafe: which barista rang up the most this week? => cannot unknown_word
+cafe: Should I drop the ham sandwich from the menu => cannot advice
+builder: who still owes us money and how much each => (sum inv.amount - sum pay.amount); by inv.client
+builder: how many of our invoices got paid late? => count inv; where inv.late 1.. & inv.status=Paid
+builder: How much money came in from Marlowe Dental in October => sum pay.amount; where inv.client=Marlowe Dental LLC; time pay.date 2026-10-01..2026-10-31
+# not answered yet, builder: did we invoice more this summer quarter (jul-sep) than the one before it
+# not answered yet, builder: which jobs have we put more into than we billed for
+builder: what did crew A cost us on the bakery kitchen job => sum exp.amount; where exp.project=Bakery kitchen & exp.supplier=Crew A
+# not answered yet, builder: Whats supposed to land in our account before christmas if everybody pays on the due date
+builder: how slow is marlowe at paying => cannot unknown_word
+builder: how many hours did crew B put in on the second floor => cannot missing
+builder: Is the photo studio job finished? => cannot unknown_word
+shop: How many different people bought from us at the street fair this year? => count_distinct ord.customer; where ord.channel=Street fair; time ord.date year 0..0
+# not answered yet, shop: top 3 custumers by what theyve spent, leave out the hotel
+shop: what percent of the linen apron orders come back => count ret / count ord; where ord.product=Linen apron
+# not answered yet, shop: how much did we give back in november for stuff that showed up broken
+# not answered yet, shop: who hasnt bought anything since the end of september
+# not answered yet, shop: is the average order bigger on the website or thru the newsletter
+# not answered yet, shop: How many ceramic mugs left the shop in the last 30 days
+shop: what were october sales after returns => cannot not_supported
+shop: how many people looked at the website last week and didnt buy => cannot unknown_word
+shop: What did shipping cost us in November => cannot missing

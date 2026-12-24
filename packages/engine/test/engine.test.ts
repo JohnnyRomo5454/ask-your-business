@@ -75,6 +75,17 @@ describe('every value carries its rows', () => {
 });
 
 describe('time', () => {
+  it('dates after today, as due dates are: the month is counted whole, and nobody says that it ends today', () => {
+    const data = sales([['2026-03-02', 'a', 100n], ['2026-03-28', 'a', 700n], ['2026-04-05', 'a', 1n]]);
+    const month = { column: 's.date', range: { kind: 'relative', unit: 'month', from: 0, to: 0 } } as const;
+    const result = run(data, { measure: SUM, time: month });
+    expect([money(result.blocks[0]?.total.value), result.soFar]).toEqual(['8.00', null]);
+    const months = run(data, { measure: SUM, groupBy: [{ by: 'period', column: 's.date', period: 'month' }] });
+    expect(months.blocks[0]?.groups.map((group) => group.incomplete)).toEqual([false, false]);
+    // Against another month, both stop on the same day, and it is said.
+    expect(run(data, { measure: SUM, time: month, compare: 'previous_period' }).soFar).toEqual({ from: '2026-03-01', to: '2026-03-15' });
+  });
+
   it('compares half a month with the same half of the one before', () => {
     const data = sales([['2026-02-05', 'a', 100n], ['2026-02-15', 'a', 200n], ['2026-02-16', 'a', 9900n], ['2026-03-15', 'a', 700n]]);
     const result = run(data, { measure: SUM, time: { column: 's.date', range: { kind: 'relative', unit: 'month', from: 0, to: 0 } }, compare: 'previous_period' });
