@@ -113,7 +113,8 @@ class Writer {
       if (table?.mainDate) list.push({ name, measure: { op: 'count', table: table.table }, date: table.mainDate, base: table.table });
     };
     const sales = this.#sales;
-    amounts(sales, sales?.rowIs === 'invoice' ? both('Invoiced', 'Facturado') : both('Sales', 'Ventas'));
+    const amount = sales?.mainAmount ? this.#lookup.name(sales.mainAmount) : '';
+    amounts(sales, sales?.rowIs === 'invoice' ? both('Invoiced', 'Facturado') : sales?.rowIs === 'row' ? both(amount, amount) : both('Sales', 'Ventas'));
     const cost = this.#in(sales, 'cost');
     if (sales?.mainAmount && sales.mainDate && cost) list.push({ name: both('Left after costs', 'Lo que quedó después de costos'), measure: { op: 'difference', left: { op: 'sum', column: sales.mainAmount }, right: { op: 'sum', column: cost.ref } }, date: sales.mainDate, base: sales.table });
     amounts(this.#tables('expense'), both('Spent', 'Gastado'));
@@ -139,7 +140,7 @@ class Writer {
     if (change.n === 0n) return null;
     const up = change.n > 0n;
     const [shown, was] = [this.#show(now, block.unit), this.#show(before, block.unit)];
-    const rate = before.n > 0n ? divide(size(change), before) : null;
+    const rate = before.n > 0n && now.n >= 0n ? divide(size(change), before) : null;
     const name = metric.name[this.#input.language];
     const sentence = before.n === 0n
       ? this.#say(`${name}: ${shown}. The week before there was nothing.`, `${name}: ${shown}. La semana anterior no hubo nada.`)

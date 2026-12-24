@@ -7,7 +7,7 @@
   "author": "Johnny Romo",
   "license": "UNLICENSED",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.18"
   },
   "workspaces": [
     "packages/*",
@@ -17,7 +17,8 @@
     "check": "npm run types && npm run lint && npm test",
     "types": "tsc -p tsconfig.packages.json && tsc -p tsconfig.json",
     "lint": "eslint . --max-warnings 0",
-    "test": "vitest run"
+    "test": "vitest run",
+    "evals": "node tools/evals.ts"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.4",

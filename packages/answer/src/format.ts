@@ -29,7 +29,7 @@ export function show(value: Fraction | null, unit: Unit, language: Language, opt
     return group(decimalToString(round(value, exact ?? (large ? 1 : 2))), false);
   }
   // Whole dollars stay whole, but an average of them has cents.
-  const scale = options.short ? (exactScale(value, 2) ?? own) : own === 0 && exactScale(value, 0) === null ? 2 : own === 1 ? 2 : own;
+  const scale = options.short ? (exactScale(value, 0) ?? 2) : own === 0 && exactScale(value, 0) === null ? 2 : own === 1 ? 2 : own;
   const comma = language === 'es' && unit.currency !== null && COMMA.has(unit.currency);
   const text = group(decimalToString(round(value, scale)), comma);
   const [sign, body] = text.startsWith('−') ? ['−', text.slice(1)] : ['', text];

@@ -17,7 +17,7 @@ export function topicOf(measure: Measure, lookup: Lookup): Topic {
     case 'sum': {
       const kind = lookup.tableOf(measure.column)?.rowIs;
       const role = lookup.role(measure.column);
-      if (main(measure.column)) return kind === 'invoice' ? 'invoiced' : kind === 'payment' ? 'received' : kind === 'expense' ? 'spent' : kind === 'return' ? 'refunded' : 'sold';
+      if (main(measure.column)) return kind === 'invoice' ? 'invoiced' : kind === 'payment' ? 'received' : kind === 'expense' ? 'spent' : kind === 'return' ? 'refunded' : kind === 'row' ? 'sum' : 'sold';
       return role === 'cost' ? 'cost' : role === 'quantity' ? 'units' : 'sum';
     }
     case 'average': return lookup.role(measure.column) === 'days_late' ? 'late' : main(measure.column) ? 'average_row' : 'average';

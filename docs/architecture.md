@@ -16,6 +16,7 @@ file ─▶ table ─▶ meaning ─▶ (question ─▶ ask ─▶ plan) ─▶
 | `answer` | Chooses the chart, writes the sentence and the weekly report, from a `Result` | Contain a number that is not in the `Result` |
 | `samples` | Three invented businesses, always the same, made from a fixed seed | Use a real name, brand or address |
 | `writer` | Cells become the bytes of a CSV or XLSX, for samples and tests | Read a file |
+| `apps/server` | Keeps the key of a real model, with a budget. The demo does not use it ([how](ai.md)) | Receive a row, or write a question in its log |
 | `apps/web` | The screen. Everything runs in the browser, with the heavy work in a worker | Send the file anywhere |
 
 `exact` and `contracts` ← every package ← `apps/web`. Packages of the same level only meet through `contracts`. The linter enforces it (`tools/boundaries.js`), and a test breaks the rule on purpose.

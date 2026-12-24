@@ -111,7 +111,7 @@ function against(before: Fraction | null, now: Fraction | null, unit: Unit, sett
   if (change.n === 0n) return en ? `Exactly the same as ${name}.` : `Exactamente igual que ${name}.`;
   const more = change.n > 0n;
   // A percentage of a percentage, or of something negative, misleads: then the two values are enough.
-  const rate = unit.kind === 'percent' || before.n <= 0n ? null : divide(size(change), before);
+  const rate = unit.kind === 'percent' || before.n <= 0n || now.n < 0n ? null : divide(size(change), before);
   const amount = rate ? show(rate, PERCENT, language) : show(size(change), unit, language);
   if (unit.kind === 'percent') return en ? `${more ? 'Up' : 'Down'} from ${shown} in ${name}.` : `${more ? 'Subió' : 'Bajó'} desde ${shown} en ${name}.`;
   return en ? `That is ${amount} ${more ? 'more' : 'less'} than ${name}: ${shown}.` : `Es ${amount} ${more ? 'más' : 'menos'} que ${name}: ${shown}.`;

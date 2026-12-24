@@ -155,6 +155,16 @@ describe('sentences', () => {
     expect(first(world, { measure: sum, time: WEEK, compare: 'previous_period', groupBy: [{ by: 'column', column: 'things.item' }], sort: { by: 'change', direction: 'asc' }, limit: 1 }).sentence).toBe('Nothing fell from December 7 to 13, 2026, against the week before.');
   });
 
+  it('from a gain to a loss there is no percentage, only the difference', () => {
+    const world = smallWorld([...SALES, ['2026-12-08', 'Tea', '($50.00)', '$1.00', '1'], ['2026-12-01', 'Tea', '$900.00', '$1.00', '1']]);
+    expect(first(world, { measure: sum, time: WEEK, compare: 'previous_period' }).detail).toBe('That is $950.00 less than the week before: $900.00.');
+  });
+
+  it('a list of movements that are not sales is not called sales', () => {
+    const world = smallWorld([['Date', 'Account', 'Amount'], ['2026-12-01', 'Rent', '-500'], ['2026-12-08', 'Fees', '700']]);
+    expect(first(world, { measure: { op: 'sum', column: 'things.amount' } }).sentence).toBe('Amount adds up to 200.');
+  });
+
   it('the month that is not over is never the worst', () => {
     const block = first(sampleWorld('cafe', 'en'), { measure: { op: 'sum', column: 'sales.total' }, groupBy: [{ by: 'period', column: 'sales.date', period: 'month' }], sort: { by: 'value', direction: 'asc' }, limit: 1 });
     expect(block.sentence).toBe('September 2026 was the lowest: $3,509.75.');
@@ -230,6 +240,7 @@ describe('the drawing', () => {
     expect(ticksFor(0, 100)).toEqual([0, 25, 50, 75, 100]);
     expect(ticksFor(0, 0)).toEqual([0]);
     expect(ticksFor(-30, 70)).toEqual([-25, 0, 25, 50]);
+    expect(first(smallWorld([...SALES, ['2026-12-08', 'Tea', '$9.00', '$1', '1'], ['2026-12-08', 'Pie', '$7.00', '$1', '1']]), { measure: sum, groupBy: [{ by: 'column', column: 'things.item' }] }).chart.ticks.map((tick) => tick.text)).toEqual(['$0', '$2.50', '$5', '$7.50']);
     expect(ticksFor(0, 0.004).length).toBeGreaterThan(2);
   });
 

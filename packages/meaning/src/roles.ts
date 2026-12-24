@@ -91,6 +91,7 @@ export function rowOf(table: Table, roles: readonly Role[] = []): TableMeaning['
   if (named) return named;
   if (roles.includes('due_date')) return 'invoice';
   if (roles.includes('supplier') && roles.includes('amount')) return 'expense';
-  if (roles.includes('product') && roles.includes('date') && (roles.includes('amount') || roles.includes('quantity'))) return 'sale';
+  const has = (...some: Role[]): boolean => some.some((role) => roles.includes(role));
+  if (has('product', 'customer') && has('date', 'paid_date') && has('amount', 'quantity', 'unit_price', 'paid_amount')) return 'sale';
   return 'row';
 }
