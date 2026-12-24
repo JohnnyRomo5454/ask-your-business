@@ -23,7 +23,7 @@ Hay tres negocios inventados listos para preguntar: una cafetería, una empresa 
 | Los números están bien | 2,500 preguntas al azar las contesta también una base de datos Postgres de verdad, y el total, los grupos y las filas tienen que ser iguales. No se acepta ninguna diferencia |
 | Cada número conoce sus filas | Cada valor lleva el número de sus filas. Sumarlas a mano tiene que dar lo mismo |
 | Nada se repara en silencio | 70 archivos difíciles, cada uno con la lista exacta de avisos que debe dar |
-| No contesta otra pregunta | 307 preguntas con su respuesta exacta. Con 210 que nunca había visto, contestó mal 8 la primera vez; [la cuenta completa está aquí](docs/evals.md) (en inglés) |
+| No contesta otra pregunta | 307 preguntas con su respuesta exacta. Con 349 que nunca había visto, contestó mal 9 la primera vez; [la cuenta completa está aquí](docs/evals.md) (en inglés) |
 | Ninguna frase inventa un número | Cada número de cada frase tiene que estar en el resultado del cálculo |
 | Tu archivo se queda contigo | Un test falla si la página llama a otro sitio, y la propia página se lo prohíbe al navegador |
 | Funciona para todos | El recorrido completo en un navegador de verdad, en 4 tamaños y 2 idiomas: teclado, textos para lector de pantalla, menos movimiento, y ningún error de accesibilidad encontrado por axe |
@@ -35,7 +35,7 @@ Abre en menos de 2 segundos con una red de celular lenta simulada, con menos de 
 
 - **No es un chatbot.** La demo entiende las preguntas con reglas escritas para ella. Conoce muchas formas de preguntar, no todas, y lo dice cuando no entiende.
 - **Una IA real está lista y nunca se ha usado.** La pieza que pone a Claude en lugar de las reglas está escrita y probada con respuestas hechas a mano, sin una llave real. La IA solo convertiría la pregunta en un plan: nunca ve tus filas ni hace cuentas. [Cómo funciona](docs/ai.md) (en inglés).
-- No dice porcentajes de un total, ni algunos días de la semana, ni dos respuestas a la vez.
+- No da el porcentaje de todas las partes juntas, ni compara dos grupos de días, ni contesta dos preguntas a la vez.
 - No predice, no da consejos y no explica por qué.
 - No guarda tu archivo ni tus preguntas. Al cerrar la página, desaparecen.
 - Está probada en Chromium, con una visita corta en Firefox y WebKit. Falta probarla en un celular de verdad, y el dictado con una voz real.

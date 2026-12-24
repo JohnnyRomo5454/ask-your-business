@@ -126,7 +126,7 @@ cafe: which product grew the most this month => sum total; by product; time date
 cafe: November sales vs October => sum total; time date 2026-11-01..2026-11-30; vs previous_period
 cafe: Latte vs cappuccino sales by month => sum total; by date:month; where product=Cappuccino|Latte
 shop: How did sales change this week? => sum ord.total; time ord.date week 0..0; vs previous_period
-cafe: this month vs the same month last year => ask {sum total; time date month 0..0; vs year_before} {sum qty; time date month 0..0; vs year_before}
+cafe: this month vs the same month last year => sum total; time date month 0..0; vs year_before
 
 # ---- one after another
 cafe: How much did I sell in March? => sum total; time date 2026-03-01..2026-03-31
@@ -166,8 +166,8 @@ cafe: hello => cannot not_a_question
 cafe: which barista sells the most => cannot unknown_word
 cafe: sales in 2019 => cannot out_of_range
 cafe: who owes me money => cannot missing
-cafe: sales on weekends => cannot not_supported
-cafe: What percentage of sales is latte? => cannot not_supported
+cafe: sales on weekends => sum total; where date on 06
+cafe: What percentage of sales is latte? => share sum total; where product=Latte
 cafe: which products did not sell last month => cannot not_supported
 shop: how much profit did we make => cannot missing
 shop: Which employee sold the most? => cannot missing

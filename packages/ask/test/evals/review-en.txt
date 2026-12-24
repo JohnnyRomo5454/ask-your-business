@@ -7,7 +7,7 @@ cafe: How many croissants did we sell in june? => sum qty; where product=Croissa
 cafe: slowest day of the week? => sum total; by date:weekday; sort value asc; limit 1
 cafe: which hour is the busiest and how much do we make in it => ask {sum total; by hour; limit 1} {(sum total - sum cost); by hour; limit 1}
 cafe: profit on cold brew this year => (sum total - sum cost); where product=Cold brew; time date year 0..0
-cafe: did we do better in october or november?? => ask {sum total; time date 2026-11-01..2026-11-30; vs previous_period} {sum qty; time date 2026-11-01..2026-11-30; vs previous_period}
+cafe: did we do better in october or november?? => sum total; time date 2026-11-01..2026-11-30; vs previous_period
 cafe: top 3 things by profit since september => (sum total - sum cost); by product; time date 2026-09-01..2026-12-13; limit 3
 cafe: lattes last week compared to the week before => ask {sum total; where product=Latte; time date week -1..-1; vs previous_period} {sum qty; where product=Latte; time date week -1..-1; vs previous_period}
 # not answered yet, cafe: How many avocado toasts do we go thru on a normal sunday? trying to figure out how much bread to order

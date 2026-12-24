@@ -114,6 +114,8 @@ function withRealNames(plan: Plan, catalog: Catalog, kept: ReadonlyMap<string, s
   };
 }
 
+const WEEKDAY_NAMES: Record<Language, readonly string[]> = { en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], es: ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'] };
+
 /** A plan in a few words, made here and not by the model, to put on a button. */
 export function describePlan(plan: Plan, catalog: Catalog, today: string, language: Language): string {
   const en = language === 'en';
@@ -123,12 +125,13 @@ export function describePlan(plan: Plan, catalog: Catalog, today: string, langua
   const words = { count: ['How many in', 'Cuántas en'], sum: ['Total of', 'Total de'], average: ['Average of', 'Promedio de'], min: ['Lowest', 'Menor'], max: ['Highest', 'Mayor'], count_distinct: ['How many different', 'Cuántos distintos en'] } as const;
   const measure = (one: Measure): string => {
     if (one.op === 'difference') return `${measure(one.left)} ${en ? 'less' : 'menos'} ${measure(one.right)}`;
+    if (one.op === 'share') return `${en ? 'Percentage of' : 'Porcentaje de'} ${measure(one.of)}`;
     if (one.op === 'ratio') return `${measure(one.top)} ${en ? 'over' : 'entre'} ${measure(one.bottom)}`;
     return `${words[one.op][en ? 0 : 1]} ${one.op === 'count' ? (tables.get(one.table) ?? one.table) : name(one.column)}`;
   };
   const filter = (one: Filter): string => {
     const not = one.not ? (en ? 'not ' : 'no ') : '';
-    const value = one.op === 'equals' ? String(one.value) : one.op === 'one_of' ? one.values.join(', ') : one.op === 'contains' ? `“${one.text}”` : one.op === 'between' ? `${one.min ?? '…'} – ${one.max ?? '…'}` : en ? 'empty' : 'vacío';
+    const value = one.op === 'equals' ? String(one.value) : one.op === 'one_of' ? one.values.join(', ') : one.op === 'contains' ? `“${one.text}”` : one.op === 'between' ? `${one.min ?? '…'} – ${one.max ?? '…'}` : one.op === 'weekday' ? one.days.map((day) => WEEKDAY_NAMES[language][day] ?? '').join(', ') : en ? 'empty' : 'vacío';
     return `${name(one.column)}: ${not}${value}`;
   };
   const group = plan.groupBy.map((one) => `${en ? 'by' : 'por'} ${name(one.column)}${one.by === 'period' ? ` (${one.period === 'day' ? (en ? 'day' : 'día') : (en ? one.period : { week: 'semana', month: 'mes', quarter: 'trimestre', year: 'año' }[one.period])})` : one.by === 'weekday' ? (en ? ' (day of the week)' : ' (día de la semana)') : ''}`);

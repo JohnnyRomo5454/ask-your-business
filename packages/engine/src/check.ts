@@ -1,4 +1,4 @@
-import { columnsOf, partsOf, tableOf, type Filter, type FilterValue, type Plan, type PlanProblem, type SimpleMeasure, type TableId, type Unit } from '@ayb/contracts';
+import { columnsOf, dateFor, partsOf, tableOf, type Filter, type FilterValue, type Plan, type PlanProblem, type SimpleMeasure, type TableId, type Unit } from '@ayb/contracts';
 import { parseDecimal, parseIso } from '@ayb/exact';
 import type { Source } from './source.ts';
 
@@ -26,15 +26,15 @@ export function checkPlan(plan: Plan, source: Source): PlanProblem[] {
       || (type === 'date' && (part.op === 'min' || part.op === 'max') && parts.length === 1);
     if (!measurable) add('not_a_number', part.column);
   }
-  if (plan.time && source.column(plan.time.column)?.type !== 'date') add('not_a_date', plan.time.column);
-  for (const group of plan.groupBy) if (group.by !== 'column' && source.column(group.column)?.type !== 'date') add('period_needs_date', group.column);
+  for (const ref of plan.time ? [plan.time.column, plan.time.second] : []) if (ref && source.column(ref)?.type !== 'date') add('not_a_date', ref);
+  for (const group of plan.groupBy) for (const ref of group.by === 'column' ? [] : [group.column, group.by === 'period' ? group.second : undefined]) if (ref && source.column(ref)?.type !== 'date') add('period_needs_date', ref);
   for (const filter of plan.filters) checkFilter(filter, source, add);
   // A series compared with another date than its own has nothing to line up with.
-  if (plan.compare && plan.groupBy.some((group) => group.by === 'period' && group.column !== plan.time?.column)) add('uneven_periods', plan.time?.column ?? '');
+  if (plan.compare && plan.groupBy.some((group) => group.by === 'period' && (group.column !== plan.time?.column || group.second !== plan.time.second))) add('uneven_periods', plan.time?.column ?? '');
 
   // Every row that counts must reach the columns that filter and group it.
-  const outside = [...plan.filters.map((filter) => filter.column), ...(plan.time ? [plan.time.column] : []), ...plan.groupBy.map((group) => group.column)];
-  for (const part of parts) for (const ref of outside) if (source.path(baseOf(part), tableOf(ref)) === undefined) add('not_joined', ref);
+  const outside = [...plan.filters, ...(plan.time ? [plan.time] : []), ...plan.groupBy];
+  for (const part of parts) for (const ref of outside.map((one) => dateFor(one, baseOf(part)))) if (source.path(baseOf(part), tableOf(ref)) === undefined) add('not_joined', ref);
   checkUnits(plan, source, add);
   return problems;
 }
@@ -60,6 +60,9 @@ function checkFilter(filter: Filter, source: Source, add: Add): void {
       break;
     case 'between':
       for (const end of [filter.min, filter.max]) if (end !== null && (type === 'text' || !fits(end))) add('wrong_value', end);
+      break;
+    case 'weekday':
+      if (type !== 'date') add('not_a_date', filter.column);
       break;
     case 'empty':
   }

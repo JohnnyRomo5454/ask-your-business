@@ -2,7 +2,7 @@ import type { Answer, AnswerBlock, Block, Catalog, Group, Language, LeftOut, Pla
 import { compare, divide, parseIso, subtract, ZERO, type Fraction } from '@ayb/exact';
 import { chartOf, inOrder } from './chart.ts';
 import { sayDay, saySpan, show } from './format.ts';
-import { addsUp, rowsTable, sayFilters, sayNothing, sayTotal, sayWinner, topicOf, type Topic } from './topic.ts';
+import { addsUp, rowsTable, sayFilters, sayNothing, sayShare, sayTotal, sayWinner, topicOf, type Topic } from './topic.ts';
 import { capital, Lookup, ROWS, sayKey, sayWhen } from './words.ts';
 
 const PERCENT: Unit = { kind: 'percent', currency: null, scale: 3 };
@@ -70,6 +70,7 @@ function single(block: Block, setting: Setting): Pick<AnswerBlock, 'sentence' | 
   }
   const negative = value.n < 0n;
   const shown = show(topic === 'profit' && negative ? size(value) : value, block.unit, language);
+  if (topic === 'share') return { sentence: tidy(sayShare(plan, shown, scopeOf({ ...setting, plan: { ...plan, filters: [] } }), lookup, language)), detail: block.before ? against(block.before.value, value, block.unit, setting) : parts(block, setting) };
   const sentence = tidy(sayTotal(plan, topic, shown, isOne(value), scope, lookup, language, negative));
   return { sentence, detail: block.before ? against(block.before.value, value, block.unit, setting) : parts(block, setting) };
 }
@@ -78,6 +79,11 @@ function single(block: Block, setting: Setting): Pick<AnswerBlock, 'sentence' | 
 function parts(block: Block, { topic, plan, lookup, language }: Setting): string | null {
   const [first, second] = block.total.parts;
   const { measure } = plan;
+  if (measure.op === 'share' && first && second) {
+    const column = measure.of.op === 'sum' ? lookup.column(measure.of.column) : null;
+    const unit: Unit = column?.type === 'money' ? { kind: 'money', currency: block.currency, scale: column.scale } : { kind: 'number', currency: null, scale: column?.scale ?? 0 };
+    return `${show(first.value, unit, language)} ${language === 'en' ? 'out of' : 'de'} ${show(second.value, unit, language)}.`;
+  }
   if (!first || !second || (topic !== 'profit' && topic !== 'owed' && topic !== 'return_rate')) return null;
   const unitOf = (table: string): string => ROWS[lookup.rowIs(table)].many[language];
   if (topic === 'return_rate') {
@@ -105,11 +111,22 @@ function beforeName({ plan, result, language }: Setting): string {
   return en ? `the same days of ${name}` : `los mismos días ${name.startsWith('el ') ? `del ${name.slice(3)}` : `de ${name}`}`;
 }
 
+/** The first day of the file, when it comes after the start of the time to compare with. A few closed days are not missing data. */
+function startsLate({ plan, result, lookup }: Setting): number | null {
+  const first = plan.time ? parseIso(lookup.column(plan.time.column)?.first ?? '') : null;
+  const from = result.spanBefore ? parseIso(result.spanBefore.from) : null;
+  const to = result.spanBefore ? parseIso(result.spanBefore.to) : null;
+  return first !== null && from !== null && to !== null && first > from + Math.min(6, Math.floor((to - from) / 4)) ? first : null;
+}
+
 /** "That is 13.8% less than the week before: $943.50." */
 function against(before: Fraction | null, now: Fraction | null, unit: Unit, setting: Setting): string {
   const { language, topic } = setting;
   const en = language === 'en';
   const name = beforeName(setting);
+  const start = startsLate(setting);
+  // Two weeks of last year against a whole one would be "2,000% more", and that is not growth.
+  if (start !== null) return en ? `Your file starts on ${sayDay(start, language)}, so there is not enough to compare with ${name}.` : `Tu archivo empieza el ${sayDay(start, language)}: no alcanza para comparar con ${name}.`;
   if (before === null || (before.n === 0n && topic !== 'owed')) return now === null || now.n === 0n ? (en ? `The same as ${name}: nothing.` : `Igual que ${name}: nada.`) : en ? `In ${name} there was nothing.` : `En ${name} no hubo nada.`;
   const shown = show(before, unit, language);
   if (now === null) return `${en ? 'In' : 'En'} ${name}${en ? '' : ' fue'}: ${shown}.`;
@@ -139,8 +156,9 @@ function ranking(block: Block, { plan, lookup }: Setting): { winners: Group[]; l
 function grouped(block: Block, setting: Setting, winners: readonly Group[], last: Group | null): Pick<AnswerBlock, 'sentence' | 'detail'> {
   const { plan, topic, lookup, language } = setting;
   const en = language === 'en';
-  const scope = scopeOf(setting);
   const [group] = plan.groupBy;
+  // "Saturday was the highest", without "on Saturdays and Sundays" behind.
+  const scope = scopeOf(group?.by === 'weekday' && (plan.sort || plan.limit !== null) ? { ...setting, plan: { ...plan, filters: plan.filters.filter((filter) => filter.op !== 'weekday') } } : setting);
   const [winner] = winners;
   if (!group || !winner || block.total.rows.length === 0) return { sentence: tidy(sayNothing(topic, plan, scope, lookup, language)), detail: null };
   const role = lookup.role(group.column);
@@ -167,7 +185,7 @@ function grouped(block: Block, setting: Setting, winners: readonly Group[], last
 
   // "Sales by month" asks for the whole picture: first the total, then who stands out.
   if (ordered && plan.limit === null && !plan.sort) {
-    const sentence = total ? tidy(sayTotal(plan, topic, show(topic === 'profit' && total.n < 0n ? size(total) : total, block.unit, language), isOne(total), scope, lookup, language, total.n < 0n)) : '';
+    const sentence = total && topic === 'share' ? tidy(sayShare(plan, show(total, block.unit, language), scopeOf({ ...setting, plan: { ...plan, filters: [] } }), lookup, language)) : total ? tidy(sayTotal(plan, topic, show(topic === 'profit' && total.n < 0n ? size(total) : total, block.unit, language), isOne(total), scope, lookup, language, total.n < 0n)) : '';
     if (block.groups.length < 2 || !last || winner === last) return { sentence, detail: null };
     const [high, low] = [label(winner), label(last)];
     return { sentence, detail: en ? `The highest was ${high}: ${value(winner.now.value)}. The lowest, ${low}: ${value(last.now.value)}.` : `Lo más alto fue ${high}: ${value(winner.now.value)}. Lo más bajo, ${low}: ${value(last.now.value)}.` };
@@ -235,6 +253,12 @@ function notesOf(setting: Setting): string[] {
   const { result, plan, language, lookup } = setting;
   const en = language === 'en';
   const notes = result.leftOut.map((left) => sayLeftOut(left, lookup, language));
+  if (plan.time?.second || plan.groupBy.some((group) => 'second' in group && group.second)) {
+    const second = plan.time?.second ?? plan.groupBy.flatMap((group) => ('second' in group && group.second ? [group.second] : []))[0] ?? '';
+    const first = plan.time?.column ?? plan.groupBy[0]?.column ?? '';
+    const [a, b] = [first, second].map((ref) => ROWS[lookup.tableOf(ref)?.rowIs ?? 'row'].many[language]);
+    notes.push(en ? `The ${a} count on their own date, and the ${b} on theirs.` : `Cada cosa cuenta en su propia fecha: ${a} por un lado y ${b} por el otro.`);
+  }
   if (result.blocks.length > 1) notes.push(en ? 'There are several currencies, and they are not added up together.' : 'Hay varias monedas, y no se suman entre sí.');
   if (result.soFar && result.span) {
     const [today, end] = [parseIso(result.soFar.to) ?? 0, parseIso(result.span.to) ?? 0];
@@ -244,6 +268,8 @@ function notesOf(setting: Setting): string[] {
     const open = result.blocks.some((block) => block.groups.some((group) => group.incomplete && group.keys.some((key) => key.kind === 'period' && (parseIso(key.from) ?? 0) <= today && today < (parseIso(key.to) ?? 0))));
     if (open) notes.push(en ? `The last one is not over: the data goes up to ${sayDay(today, language)}.` : `Lo último no ha terminado: los datos llegan hasta el ${sayDay(today, language)}.`);
   }
+  const start = plan.groupBy.length > 0 ? startsLate(setting) : null;
+  if (start !== null) notes.push(en ? `Your file starts on ${sayDay(start, language)}: before that there is nothing to compare with.` : `Tu archivo empieza el ${sayDay(start, language)}: antes de eso no hay con qué comparar.`);
   if (result.spanBefore) {
     const text = saySpan(parseIso(result.spanBefore.from) ?? 0, parseIso(result.spanBefore.to) ?? 0, language);
     notes.push(en ? `Compared with ${text}.` : `Comparado con ${text.startsWith('del ') ? `los días ${text}` : `el ${text}`}.`);

@@ -5,7 +5,7 @@ import { languageOf, type Concept } from './lexicon.ts';
 import { Line } from './line.ts';
 import { both, isoDay, ROLE_NAMES, sayCannot, sayDay, sayRange, type Both } from './say.ts';
 import { Names, plain, scan, type Item, type Place, type ValueMatch } from './scan.ts';
-import { daysOf, previousRange, relation, saysMonth, TimeReader } from './time.ts';
+import { daysOf, previousRange, relation, saysMonth, TimeReader, type Days } from './time.ts';
 
 /** Stops the reading: this question has no plan, and this is why. */
 class Cannot extends Error {
@@ -58,6 +58,7 @@ const PERIOD_OF: Partial<Record<Concept, Period>> = {
   unit_day: 'day', unit_week: 'week', unit_month: 'month', unit_quarter: 'quarter', unit_year: 'year', daily: 'day', weekly: 'week', monthly: 'month', quarterly: 'quarter', yearly: 'year',
 };
 const ROWS = ['orders', 'invoices', 'payments', 'tickets'] as const satisfies readonly Concept[];
+const WEEKDAY_NAMES = { en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], es: ['domingos', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados'] } as const;
 const PAID = /^(?:paid|pagad[oa]s?|cobrad[oa]s?|settled|closed)$/i;
 const LATE = /^(?:overdue|past due|late|vencid[oa]s?|atrasad[oa]s?)$/i;
 
@@ -131,7 +132,7 @@ export class Interpreter {
     const line = this.#line;
     this.#refuse();
     const filters: FilterSpec[] = [...this.#numbers()];
-    const { time, compare, timeRole } = this.#time();
+    const { time, compare, timeRole } = this.#time(filters);
     const values = this.#values();
     filters.push(...values.filters, ...this.#hours(), ...this.#holes());
 
@@ -139,6 +140,7 @@ export class Interpreter {
     const groups = this.#groups(superlative !== null, [...values.roles], values.columns, values.versus);
     if (superlative && groups.length === 0 && !this.#dayAsked && this.#forks.length === 0) this.#implied(groups);
     if (values.versus && groups.length === 0) groups.push(this.#byRole(values.versus));
+    if (this.#daysApart && groups.length === 0) groups.push(this.#byWeekday());
     // "break it down by hour" is not a fall.
     if (line.items.some((item) => /^(?:break|split)$/i.test(item.text))) line.use(...line.find('fell').filter((i) => /^down$/i.test(line.items[i]?.text ?? '')));
     const movement = line.has('fell') ? 'fell' : line.has('rose') ? 'rose' : null;
@@ -147,13 +149,14 @@ export class Interpreter {
     const measure = this.#elsewhere(this.#measure(filters, groups, superlative) ?? this.#countOfNoun(groups), filters, superlative, groups);
     if (twoAsked && measure && this.#forks.length === forks) this.#oneAtATime(measure);
 
+    this.#share(measure, filters, groups);
     if (this.#bounded && this.#bareGroup) throw new Cannot('not_supported', both('only the ones over or under an amount. I can show them all in order', 'solo los que pasan de una cantidad. Puedo mostrarlos todos en orden'));
     if (superlative === 'least' && line.has('most') && groups.length > 0) this.#forks.push({
       question: both('The most or the least?', '¿El que más o el que menos?'),
       options: ([['The most', 'El que más', 'desc'], ['The least', 'El que menos', 'asc']] as const).map(([en, es, direction]) => ({ label: both(en, es), change: (one) => ({ ...one, sort: { by: 'value', direction } }) })),
     });
 
-    let draft: Draft = { measure, filters, time, timeRole, groups, compare, sort: null, limit: null };
+    let draft: Draft = { measure: this.#part ?? measure, filters, time, timeRole, groups, compare, sort: null, limit: null };
     if (superlative && groups.length > 0) {
       line.take('most', 'least', 'busiest');
       draft = { ...draft, sort: { by: 'value', direction: superlative === 'most' ? 'desc' : 'asc' }, limit: this.#limit ?? (this.#many ? 5 : 1) };
@@ -174,6 +177,16 @@ export class Interpreter {
     this.#leftovers(draft);
     return this.#follow(draft);
   }
+
+  /** "What percentage of sales is latte": one filter says the part, and without it there is nothing to divide. */
+  #share(measure: Measure | null, filters: readonly FilterSpec[], groups: readonly GroupSpec[]): void {
+    const amount = this.#facts.sales?.mainAmount;
+    const of = measure ?? (amount ? { op: 'sum' as const, column: amount } : null);
+    if (!this.#line.has('share') || filters.length !== 1 || groups.length > 0 || (of?.op !== 'sum' && of?.op !== 'count')) return;
+    this.#line.take('share');
+    this.#part = { op: 'share', of };
+  }
+  #part: Measure | null = null;
 
   /** What is not a question about the file, before trying to read it as one. */
   #refuse(): void {
@@ -197,12 +210,29 @@ export class Interpreter {
 
   // ---- time
 
-  #time(): { time: TimeRange | null; compare: Compare; timeRole: Draft['timeRole'] } {
+  #time(filters: FilterSpec[]): { time: TimeRange | null; compare: Compare; timeRole: Draft['timeRole'] } {
     const line = this.#line;
     const due = line.has('due') && this.#facts.has('due_date');
     const known = this.#knownDays(due);
-    const { moments, loose } = new TimeReader(line, this.#today, known).read();
-    if (loose === 'weekday' || loose === 'weekend') throw new Cannot('not_supported', both('only some days of the week. I can compare the seven of them', 'solo algunos días de la semana. Puedo comparar los siete'));
+    const { moments, days, either, mixed, hours, loose } = new TimeReader(line, this.#today, known).read();
+    if (mixed) throw new Cannot('not_supported', both('one group of days against another. I can compare the seven days', 'un grupo de días contra otro. Puedo comparar los siete días'));
+    if (loose === 'tomorrow') throw new Cannot('prediction');
+    if (hours) filters.push(this.#partOfDay(hours));
+    if (days) {
+      filters.push(this.#onDays(days));
+      this.#daysApart = days.apart;
+    }
+    if (either) {
+      const [day = 0] = either.days;
+      const name = either.days.length > 1 ? both('Every weekend', 'Todos los fines de semana') : both(`Every ${WEEKDAY_NAMES.en[day] ?? ''}`, `Todos los ${WEEKDAY_NAMES.es[day] ?? ''}`);
+      this.#forks.push({
+        question: both('Which ones?', '¿Cuáles?'),
+        options: [
+          { label: name, change: (draft) => ({ ...draft, filters: [...draft.filters, this.#onDays({ days: either.days, not: false, apart: false })] }) },
+          { label: this.#capital(sayRange(either.last, this.#today)), change: (draft) => ({ ...draft, time: either.last }) },
+        ],
+      });
+    }
     if (loose === 'part_of_day') throw new Cannot('not_supported', both('a part of the day. I can show it hour by hour', 'una parte del día. Puedo mostrarlo hora por hora'));
     const timeRole = due ? 'due_date' as const : 'main' as const;
     if (due) line.take('due', 'next');
@@ -473,6 +503,32 @@ export class Interpreter {
     return filters;
   }
 
+  /** "in the morning". The answer says from which hour to which one. */
+  #partOfDay({ min, max }: { readonly min: number | null; readonly max: number | null }): FilterSpec {
+    return {
+      role: 'hour',
+      make: (bases) => {
+        const column = this.#facts.nearest(bases, (one) => one.role === 'hour');
+        if (!column) throw new Cannot('missing', this.#roleName('hour'));
+        if (column.type !== 'number') throw new Cannot('not_supported', both('a part of the day. I can show it hour by hour', 'una parte del día. Puedo mostrarlo hora por hora'));
+        return { op: 'between', column: column.ref, min: min === null ? null : String(min), max: max === null ? null : String(max), not: false };
+      },
+    };
+  }
+
+  #onDays({ days, not }: Days): FilterSpec {
+    return {
+      role: 'date',
+      make: (bases) => {
+        const column = this.#dateFor(bases, 'main');
+        if (!column) throw this.#noDate(bases);
+        return { op: 'weekday', column: column.ref, days: [...days], not };
+      },
+    };
+  }
+  /** "Saturdays or Sundays": one bar for each. */
+  #daysApart = false;
+
   /** "with no date", "sin categoría". */
   #holes(): FilterSpec[] {
     const line = this.#line;
@@ -507,13 +563,17 @@ export class Interpreter {
       groups.push(spec);
       line.use(...used);
     };
+    // "How do my customers pay", in a file without customers: the question is about the way.
+    if (line.find('payment_method').some((i) => /^(?:how|como)\b/i.test(plain(line.items[i]?.text ?? ''))) && !this.#facts.has('customer')) line.take('customer');
     line.items.forEach((item, i) => {
       if (line.at(i) === undefined) return;
       const before = this.#before(i);
       // "by category and month"
       const chained = groups.length > 0 && line.is(i - 1, 'also') && lastBy === i - 2;
       const by = line.is(before, 'each') || chained;
-      const asked = by || line.is(before, 'which', 'most', 'least', 'busiest') || (superlative && line.has('which', 'most', 'least', 'busiest'));
+      const asked = by || line.is(before, 'which', 'most', 'least', 'busiest') || (superlative && line.has('which', 'most', 'least', 'busiest'))
+        // "How do they pay" and "where do they come from" already ask which one.
+        || /^(?:how|como|where|donde)\b/i.test(plain(item.text));
       const concept = item.kind === 'concept' ? item.id : null;
       const used = by ? [chained ? i - 1 : before, i] : [i];
       if (by) lastBy = i;
@@ -737,11 +797,14 @@ export class Interpreter {
     }
 
     if (line.has('margin', 'profit', 'loses')) {
+      line.take('make');
       const margin = line.has('margin');
       if (line.take('loses')) this.#losing = groups.length > 0;
       line.take('margin', 'profit', 'sales', 'sell');
       return this.#profit(margin);
     }
+    // "How many sales did I make" counts them.
+    if (counted && line.has('make') && line.has(...ROWS, 'sales', 'project', 'customer')) line.take('make');
     if (line.has('make')) {
       line.take('make', 'sales');
       const cost = facts.columnIn(sales, 'cost') !== null;
@@ -778,8 +841,8 @@ export class Interpreter {
 
     // Paying a supplier is spending.
     const expense = facts.tableWith('expense');
-    if (line.has('receive') && expense?.mainAmount && (filters.some((filter) => filter.role === 'supplier') || this.#paying || line.said.has('supplier') || line.has('supplier'))) {
-      line.take('receive', 'sales');
+    if (line.has('receive', 'buy') && expense?.mainAmount && (filters.some((filter) => filter.role === 'supplier') || this.#paying || line.said.has('supplier') || line.has('supplier'))) {
+      line.take('receive', 'buy', 'sales');
       return this.#single(expense.mainAmount, superlative, groups);
     }
     const paid = facts.tableWith('payment');
@@ -899,7 +962,7 @@ export class Interpreter {
       return averaged ? average(quantity.ref) : units();
     }
     // Without the noun, what sells the most can only be a product.
-    const groupNamed = ROLES.some((concept) => line.said.has(concept)) || line.said.has('weekday') || (Object.keys(PERIOD_OF) as Concept[]).some((concept) => line.said.has(concept));
+    const groupNamed = ROLES.some((concept) => line.said.has(concept)) || line.said.has('weekday') || this.#daysApart || (Object.keys(PERIOD_OF) as Concept[]).some((concept) => line.said.has(concept));
     const sell = line.has('sell') || line.take('best_seller');
     const said = line.has('sales');
     const single = said && this.#superlativeOn('sales');
@@ -917,7 +980,7 @@ export class Interpreter {
     if (sell || said || buying) {
       const money = said || line.has('how_much');
       line.take('sell', 'sales', 'how_much');
-      if (averaged && sales?.mainAmount) return this.#averageOf(sales, average);
+      if (averaged && sales?.mainAmount) return this.#averageOf(sales, average, filters);
       if (single && groups.length === 0 && sales?.mainAmount) return this.#single(sales.mainAmount, superlative, groups);
       // What sells the most in money is not always what sells the most in units.
       if (superlative && sell && !money && quantity && groups.length > 0 && (line.said.has('product') || !groupNamed)) {
@@ -925,7 +988,7 @@ export class Interpreter {
       }
       return revenue();
     }
-    if (averaged && sales?.mainAmount) return this.#averageOf(sales, average);
+    if (averaged && sales?.mainAmount) return this.#averageOf(sales, average, filters);
     // "best customers", "top 5 products": without another word, the best is who brings more money.
     if (superlative && (groups.length > 0 || this.#dayAsked)) return revenue();
     if (line.has('how_much', 'how_was', 'trend', 'fell', 'rose') || line.said.has('how_much')) return line.has('how_much') && !this.#question.previous ? this.#howMuch(revenue(), units(), filters) : revenue();
@@ -941,16 +1004,17 @@ export class Interpreter {
   }
 
   /** "average sales per day" divides by the days with sales. "average sale" is the average of a row. */
-  #averageOf(sales: CatalogTable, average: (ref: ColumnRef) => Measure): Measure {
+  #averageOf(sales: CatalogTable, average: (ref: ColumnRef) => Measure, filters: readonly FilterSpec[]): Measure {
     const line = this.#line;
-    const daily = line.said.has('unit_day') || line.said.has('daily') || line.has('unit_day', 'daily');
+    // "A normal Sunday" is what a Sunday sells, and not what each sale of a Sunday is.
+    const daily = filters.some((filter) => filter.role === 'date') || line.said.has('unit_day') || line.said.has('daily') || line.has('unit_day', 'daily');
     const other = (['unit_week', 'unit_month', 'unit_quarter', 'unit_year', 'weekly', 'monthly'] as const).some((unit) => line.said.has(unit) || line.has(unit));
     if (other && !this.#hasTime()) throw new Cannot('not_supported', both('an average of weeks or months. I can show each one', 'un promedio de semanas o meses. Puedo mostrar cada uno'));
     if (sales.mainDate && sales.mainAmount) {
       const perDay: Measure = { op: 'ratio', top: { op: 'sum', column: sales.mainAmount }, bottom: { op: 'count_distinct', column: sales.mainDate } };
       if (daily || line.said.has('weekday')) {
         line.take('average', 'daily', 'unit_day');
-        this.#dropGroups = !line.said.has('weekday');
+        this.#dropGroups = !line.said.has('weekday') && !this.#daysApart && (line.said.has('unit_day') || line.said.has('daily'));
         return perDay;
       }
       // "average sale" is one, and "average sales" may be those of a day.
@@ -1105,6 +1169,8 @@ export class Interpreter {
       if (word.id === 'share') {
         const cannot = new Cannot('not_supported', both('a percentage of the total. I can show every part', 'un porcentaje del total. Puedo mostrar cada parte'));
         const [part, ...others] = draft.filters;
+        const amount = this.#facts.sales?.mainAmount;
+        if (!part && draft.groups.length > 0 && rest.length === 1 && (draft.measure || amount)) cannot.instead = { label: both('The amount of each part', 'El monto de cada parte'), draft: { ...draft, measure: draft.measure ?? { op: 'sum', column: amount ?? '' } } };
         if (part && draft.groups.length === 0 && rest.length === 1) {
           const name = this.#roleName(part.role);
           cannot.instead = { label: both(`Every part, by ${name.en}`, `Cada parte, por ${name.es}`), draft: { ...draft, measure: draft.measure ?? (this.#facts.sales?.mainAmount ? { op: 'sum', column: this.#facts.sales.mainAmount } : null), filters: others, groups: [this.#byRole(part.role)] } };
@@ -1131,6 +1197,8 @@ export class Interpreter {
       const { sales } = this.#facts;
       if (!sales?.mainAmount) throw new Cannot('missing', this.#roleName('amount'));
       const money: Measure = { op: 'sum', column: sales.mainAmount };
+      // "Compare October and November" is about the sales, and the answer says so.
+      if (((draft.compare && draft.time && !draft.filters.some((filter) => filter.role === 'product')) || (line.said.has('payment_method') && draft.groups.length === 1)) && this.#forks.length === 0) return { ...draft, measure: money };
       this.#forks.unshift({
         question: both('What do you want to know?', '¿Qué quieres saber?'),
         options: [
@@ -1172,18 +1240,25 @@ export class Interpreter {
   #build(draft: Draft): Plan {
     if (!draft.measure) throw new Cannot('not_a_question');
     const bases = basesOf(draft.measure);
-    const dates = this.#dateFor(bases, draft.timeRole);
+    const together = this.#dateFor(bases, draft.timeRole);
+    const apart = together || draft.timeRole !== 'main' ? null : this.#ownDates(bases);
+    const dates = together ?? apart?.first ?? null;
+    const second = apart ? { second: apart.second.ref } : {};
     if (draft.time && !dates) throw this.#noDate(bases);
     if (draft.time && dates) this.#inside(draft.time, dates);
     const groups = this.#dropGroups ? draft.groups.slice(1) : draft.groups;
-    const groupBy = groups.map((group) => group.make(bases, dates?.ref ?? null));
+    const groupBy = groups.map((group) => {
+      const made = group.make(bases, dates?.ref ?? null);
+      if (made.by === 'weekday' && apart) throw this.#noDate(bases);
+      return made.by === 'period' && made.column === dates?.ref ? { ...made, ...second } : made;
+    });
     const twice = groupBy.length === 2 && JSON.stringify(groupBy[0]) === JSON.stringify(groupBy[1]);
     const none = groupBy.length === 0;
     const parsed = Plan.safeParse({
       version: 1,
       measure: draft.measure,
       filters: draft.filters.map((filter) => filter.make(bases)),
-      time: draft.time && dates ? { column: dates.ref, range: draft.time } : null,
+      time: draft.time && dates ? { column: dates.ref, ...second, range: draft.time } : null,
       groupBy: twice ? groupBy.slice(0, 1) : groupBy,
       compare: draft.time ? draft.compare : null,
       sort: none ? null : draft.sort,
@@ -1200,6 +1275,12 @@ export class Interpreter {
     const own = first ? this.#facts.table(first)?.mainDate : null;
     if (own && bases.every((base) => this.#facts.distance(base, tableOf(own)) !== null)) return this.#facts.column(own);
     return this.#facts.nearest(bases, (one, table) => one.ref === table.mainDate && table.rowIs !== 'project' && table.rowIs !== 'customer');
+  }
+
+  /** What came in and what went out have each one its own date, and a month has both. */
+  #ownDates(bases: readonly TableId[]): { first: CatalogColumn; second: CatalogColumn } | null {
+    const [first, second, more] = bases.map((base) => this.#facts.table(base)?.mainDate).map((ref) => (ref ? this.#facts.column(ref) : null));
+    return first && second && more === undefined ? { first, second } : null;
   }
 
   #noDate(bases: readonly TableId[]): Cannot {

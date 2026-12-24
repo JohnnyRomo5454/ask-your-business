@@ -61,8 +61,16 @@ export class Referee {
 
   async judge(plan: Plan, today: string, weekStart: number): Promise<Verdict[][]> {
     const verdicts: Verdict[][] = [];
-    for (const part of partsOf(plan.measure)) verdicts.push(await this.#part(plan, part, today, weekStart));
+    const parts = partsOf(plan.measure);
+    for (const [i, part] of parts.entries()) verdicts.push(await this.#part(this.#ownDates(plan.measure.op === 'share' && i === 1 ? { ...plan, filters: [] } : plan, part), part, today, weekStart));
     return verdicts;
+  }
+
+  /** Each table with its own date is the same plan with the other date in its place. */
+  #ownDates(plan: Plan, part: SimpleMeasure): Plan {
+    const base = part.op === 'count' ? part.table : tableOf(part.column);
+    const own = <T extends { column: ColumnRef; second?: ColumnRef | undefined }>(one: T): T => (one.second?.startsWith(`${base}.`) ? { ...one, column: one.second } : one);
+    return { ...plan, time: plan.time && own(plan.time), groupBy: plan.groupBy.map((group) => (group.by === 'period' ? own(group) : group)) };
   }
 
   async #part(plan: Plan, part: SimpleMeasure, today: string, weekStart: number): Promise<Verdict[]> {
@@ -147,6 +155,7 @@ export class Referee {
         case 'one_of': return `${column} IN (${filter.values.map(value).join(', ')})`;
         case 'contains': return `position(lower(${text(filter.text)} COLLATE "und-x-icu") in lower(${column} COLLATE "und-x-icu")) > 0`;
         case 'between': return [filter.min !== null ? `${column} >= ${value(filter.min)}` : '', filter.max !== null ? `${column} <= ${value(filter.max)}` : ''].filter(Boolean).join(' AND ');
+        case 'weekday': return `extract(dow from ${column})::int IN (${filter.days.join(', ')})`;
         case 'empty': return `${column} IS NULL`;
       }
     })();

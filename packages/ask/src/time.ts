@@ -14,9 +14,25 @@ export interface Moment {
 }
 export interface Times {
   readonly moments: readonly Moment[];
-  /** "in the mornings", "on weekends", "on Tuesdays": understood, and the plan has no way to say it. */
-  readonly loose: 'weekday' | 'weekend' | 'part_of_day' | null;
+  /** "on Saturdays", "los fines de semana": the same days of every week. */
+  readonly days: Days | null;
+  /** "on Friday" without more: every one of them, or the last one. */
+  readonly either: { readonly days: readonly number[]; readonly last: TimeRange } | null;
+  /** Two groups of days in one question. */
+  readonly mixed?: true;
+  /** "in the morning", in whole hours. */
+  readonly hours: { readonly min: number | null; readonly max: number | null } | null;
+  /** Understood, and the plan has no way to say it. */
+  readonly loose: 'part_of_day' | 'tomorrow' | null;
 }
+
+export interface Days {
+  readonly days: readonly number[];
+  readonly not: boolean;
+  /** "Saturdays or Sundays": they are wanted one by one. */
+  readonly apart: boolean;
+}
+const HOURS = { morning: { min: null, max: 11 }, afternoon: { min: 12, max: 17 }, night: { min: 18, max: null } } as const;
 
 export function daysOf(range: TimeRange, today: Day): DayRange {
   if (range.kind === 'relative') return relativeRange(range, today, WEEK_START);
@@ -45,6 +61,7 @@ export class TimeReader {
   read(): Times {
     const moments: Moment[] = [];
     let loose: Times['loose'] = null;
+    let hours: Times['hours'] = null;
     for (let i = 0; i < this.#line.items.length; i++) {
       const found = this.#range(i) ?? this.#moment(i);
       if (found) {
@@ -52,11 +69,71 @@ export class TimeReader {
         if (found.readings.length > 0) moments.push({ readings: found.readings, at: i });
         continue;
       }
-      if (this.#line.is(i, 'weekend')) loose = 'weekend';
-      else if (this.#line.is(i, 'morning')) loose = 'part_of_day';
-      else if (this.#line.at(i)?.kind === 'weekday') loose = 'weekday';
+      const part = (['morning', 'afternoon', 'night'] as const).find((one) => this.#line.is(i, one));
+      if (part && !hours) {
+        hours = HOURS[part];
+        // "this morning" is the one of today.
+        const today = /^est[ae] /i.test(this.#line.items[i]?.text ?? '') || this.#line.is(i - 1, 'this');
+        if (today) moments.push({ readings: [relative('day', 0, 0)], at: i });
+        this.#line.use(i, ...(this.#line.is(i - 1, 'this') ? [i - 1] : []));
+      } else if (part || this.#line.is(i, 'noon')) loose = 'part_of_day';
+      else if (this.#line.is(i, 'tomorrow') && !this.#spokenHour(i)) loose = 'tomorrow';
     }
-    return { moments, loose };
+    return { moments, hours, loose, ...this.#week(moments) };
+  }
+
+  /** "8 de la mañana" is an hour, and not tomorrow. */
+  #spokenHour(i: number): boolean {
+    return this.#line.items[i - 3]?.kind === 'number' && /^de$/i.test(this.#line.items[i - 2]?.text ?? '');
+  }
+
+  /** The days of the week that are left once the dates are read. */
+  #week(moments: Moment[]): Pick<Times, 'days' | 'either' | 'mixed'> {
+    const line = this.#line;
+    const named = line.items.flatMap((item, i) => (line.at(i) && (item.kind === 'weekday' || line.is(i, 'weekend', 'workdays')) ? [i] : []));
+    const [first] = named;
+    if (first === undefined) return { days: null, either: null };
+    // "The week against the weekend" are two sums, and all the days together would be a third one.
+    if (named.length > 1 && named.some((i) => line.is(i, 'weekend', 'workdays'))) return { days: null, either: null, mixed: true };
+    const last = named.at(-1) ?? first;
+    const of = (i: number): readonly number[] => {
+      const item = line.items[i];
+      return item?.kind === 'weekday' ? [item.day] : line.is(i, 'weekend') ? [6, 0] : [1, 2, 3, 4, 5];
+    };
+    let days = [...new Set(named.flatMap(of))];
+    const between = line.items.slice(first + 1, last);
+    // "from Monday to Friday", "de lunes a viernes".
+    const [from = 0, to = 0] = days;
+    const range = named.length === 2 && days.length === 2 && between.length === 1 && /^(?:to|through|a|al|hasta)$/i.test(between[0]?.text ?? '');
+    if (range) days = Array.from({ length: ((to - from + 7) % 7) + 1 }, (_, i) => (from + i) % 7);
+    const before = [first - 1, first - 2].find((i) => line.is(i, 'except'));
+    const apart = !range && named.length > 1 && line.items.some((_, i) => i > first && i < last && line.is(i, 'or_and', 'compared')) && !/^(?:ni|nor)$/i.test(between.find((item) => item.kind !== 'silent')?.text ?? '');
+    const text = (line.items[first]?.text ?? '').toLowerCase();
+    const word = (line.items[first - 1]?.text ?? '').toLowerCase();
+    const weekend = line.is(first, 'weekend');
+    const one = named.length === 1 && !before && !line.is(first, 'workdays') && !line.is(first - 1, 'each');
+    const every = weekend ? /^(?:weekends|fines de semana)$/.test(text) : /^(?:los|un|a)$/.test(word) || /(?:[a-z]days|sabados|domingos)$/.test(text);
+    // "Weekend sales last month" are all the ones of that month.
+    const inside = moments.length > 0 && !/^(?:el|on|this|este|last)$/.test(word) && !line.is(first + 1, 'last');
+    if (one && !every && !inside) {
+      const day = days[0] ?? 0;
+      const back = (weekday(this.#today) - day + 7) % 7 || 7;
+      const monday = startOf(this.#today, 'week', WEEK_START);
+      const now = line.is(first - 1, 'this');
+      const saturday = monday + (now ? 5 : -2);
+      const range = weekend ? absolute(saturday, saturday + 1) : absolute(this.#today - back, this.#today - back);
+      const said = now || line.is(first - 1, 'last') || line.is(first + 1, 'last');
+      const past = /^(?:el|on)$/.test(word) && !weekend && !line.has('most', 'least', 'which', 'average', 'best_seller', 'busiest');
+      const used = [first, ...(now || line.is(first - 1, 'last') ? [first - 1] : line.is(first + 1, 'last') ? [first + 1] : [])];
+      line.use(...used);
+      if (said || past) {
+        moments.push({ readings: [range], at: first });
+        return { days: null, either: null };
+      }
+      return { days: null, either: { days, last: range } };
+    }
+    line.use(...named, ...(before === undefined ? [] : [before]), ...line.items.flatMap((_, i) => (i > first && i < last && line.is(i, 'also', 'or_and', 'compared', 'each', 'until') ? [i] : [])), ...(line.is(first - 1, 'each') ? [first - 1] : []));
+    return { days: { days: days.sort((a, b) => a - b), not: before !== undefined, apart: apart && before === undefined }, either: null };
   }
 
   /** "del 1 al 15 de marzo": the first day borrows the month of the second one. */
@@ -126,6 +203,16 @@ export class TimeReader {
 
     const place = this.#calendar(i);
     if (place) return place;
+    if (line.is(i, 'black_friday', 'cyber_monday')) {
+      // The day after the fourth Thursday of November, and the Monday that follows.
+      const year = this.#yearAfter(i);
+      const make = (one: number): TimeRange => {
+        const start = dayFrom(one, 11, 1) ?? 0;
+        const day = start + ((4 - weekday(start) + 7) % 7) + 22 + (line.is(i, 'cyber_monday') ? 3 : 0);
+        return absolute(day, day);
+      };
+      return found(year ? [make(year.year)] : this.#recent(make), [i, ...(year?.used ?? [])]);
+    }
 
     const n = this.#count(i);
     const last = (at: number): boolean => line.is(at, 'last');
@@ -152,12 +239,21 @@ export class TimeReader {
     const unit = this.#unit(unitAt);
     if (unit) {
       const tail = unitAt + 1;
+      // "the week of November 9", "la semana del 9 de noviembre".
+      const named = n === null && /^(?:del?|of)$/i.test(line.items[tail]?.text ?? '') ? this.#calendar(line.next(unitAt, 2)) : null;
+      const inside = named?.readings.map((reading) => daysOf(reading, this.#today)).filter((days) => days.from === days.to) ?? [];
+      if (named && unit !== 'day' && inside.length > 0) return { readings: inside.map((days) => whole(days.from, unit)), used: [i, ...named.used] };
       // In "by week last month", the "last" belongs to the month.
       const free = !this.#unit(tail + 1) && line.at(tail + 1)?.kind !== 'number' && line.at(tail + 1)?.kind !== 'month';
       if (n !== null && line.is(tail, 'ago')) return one(relative(unit, -n, -n), i, unitAt, tail);
       if (free && last(tail)) return one(n === null ? relative(unit, -1, -1) : relative(unit, 1 - n, 0), i, unitAt, tail);
       if (free && n === null && line.is(tail, 'this')) return one(relative(unit, 0, 0), i, tail);
       if (free && n === null && line.is(tail, 'next')) return one(relative(unit, 1, 1), i, tail);
+      // "sales of the month", "las ventas del año": the one that is running. "The day of the month" is another thing.
+      const of = line.items[i - 1]?.text.toLowerCase() === 'del' ? i - 1 : /^(?:de la|of the)$/i.test(`${line.items[i - 2]?.text} ${line.items[i - 1]?.text}`) ? i - 2 : null;
+      const measured = of !== null && line.items.slice(0, of).some((_, at) => line.is(at, 'sales', 'spend', 'orders', 'invoices', 'payments', 'tickets', 'profit', 'units', 'product', 'customer', 'category', 'busiest', 'best_seller'));
+      const other = of !== null && (this.#unit(of - 1) !== null || line.is(of - 1, 'unit_half', 'weekday', 'hour', 'first', 'last'));
+      if (measured && !other && n === null) return one(relative(unit, 0, 0), i);
     }
     if (item.kind === 'weekday' && last(i + 1)) return one(this.#weekday(item.day, false), i, i + 1);
     return null;

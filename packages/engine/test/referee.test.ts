@@ -42,6 +42,7 @@ function expected(plan: Plan, values: (Fraction | null)[]): Fraction | null {
   const { measure } = plan;
   const minus = (a: Fraction | null | undefined, b: Fraction | null | undefined): Fraction | null => (a && b ? subtract(a, b) : null);
   if (measure.op === 'difference') return minus(values[0], values[1]);
+  if (measure.op === 'share') return values[0] && values[1] ? divide(values[0], values[1]) : null;
   if (measure.op !== 'ratio') return values[0] ?? null;
   const top = measure.top.op === 'difference' ? minus(values[0], values[1]) : (values[0] ?? null);
   const bottom = values.at(-1) ?? null;

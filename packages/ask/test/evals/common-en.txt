@@ -1,0 +1,74 @@
+# What an owner asks on a normal day, written before looking at the rules (the first half) and while improving them (the rest). See docs/evals.md.
+cafe: How much did I make this month? => ask {sum total; time date month 0..0} {(sum total - sum cost); time date month 0..0}
+cafe: What are my top sellers? => ask {sum total; by product; limit 5} {sum qty; by product; limit 5}
+cafe: What's my busiest hour? => count sales; by hour; limit 1
+cafe: What was my best day? => ask {sum total; by date:weekday; sort value desc; limit 1} {sum total; by date:day; sort value desc; limit 1}
+cafe: How am I doing compared to last month? => sum total; time date month 0..0; vs previous_period
+cafe: Average sales per day => sum total / count_distinct date
+cafe: What percentage of sales is coffee? => cannot missing
+cafe: Total sales => sum total
+cafe: Sales on weekends => sum total; where date on 06
+cafe: Which product should I drop? => cannot advice
+cafe: Compare October and November => sum total; time date 2026-11-01..2026-11-30; vs previous_period
+cafe: show me sales by category => sum total; by category
+builder: Who owes me money? => (sum inv.amount - sum pay.amount); by inv.client
+builder: How much am I owed? => (sum inv.amount - sum pay.amount)
+builder: Which invoices are overdue? => count inv; where inv.status=Overdue
+builder: Who is my best customer? => sum inv.amount; by inv.client; limit 1
+builder: What do I spend the most on? => sum exp.amount; by exp.category; limit 1
+builder: Which job made the most profit? => (sum inv.amount - sum exp.amount); by proj.project; limit 1
+builder: How long do customers take to pay? => average inv.late
+builder: Total expenses this year => sum exp.amount; time exp.date year 0..0
+shop: What's the average order value? => average ord.total
+shop: Which product gets returned the most? => count ret; by ord.product; limit 1
+shop: How many orders on Black Friday? => count ord; time ord.date 2026-11-27..2026-11-27
+# not answered yet, shop: Which country buys the most?
+shop: How many new customers did I get last month? => cannot missing
+shop: What sells best in December? => ask {sum ord.total; time ord.date 2026-12-01..2026-12-31} {sum ord.total; time ord.date 2025-12-01..2025-12-31}
+shop: Refunds by month => sum ret.refund; by ret.date:month
+shop: Where do my customers come from? => count_distinct ord.customer; by cus.city
+cafe: average ticket on saturdays vs sundays => average total; by date:weekday; where date on 06
+cafe: sales in the afternoon by month => sum total; by date:month; where hour 12..17
+cafe: weekend sales last month => sum total; where date on 06; time date month -1..-1
+cafe: how much did I sell last weekend => sum total; time date 2026-12-05..2026-12-06
+cafe: What percentage of sales is drinks? => share sum total; where category=Drinks
+builder: profit last month vs the month before => (sum inv.amount - sum exp.amount); time inv.date+exp.date month -1..-1; vs previous_period
+builder: unpaid invoices => count inv; where not inv.status=Paid
+builder: What percentage of invoices is unpaid? => share count inv; where not inv.status=Paid
+shop: sales on Cyber Monday => ask {sum ord.total; time ord.date 2026-11-30..2026-11-30} {sum ord.total; time ord.date 2025-12-01..2025-12-01}
+# not answered yet, shop: What share of orders come from Instagram?
+cafe: what's my best selling product this week => ask {sum total; by product; time date week 0..0; limit 1} {sum qty; by product; time date week 0..0; limit 1}
+cafe: how much did I sell on Monday => sum total; time date 2026-12-07..2026-12-07
+cafe: how are sales this month? => sum total; time date month 0..0
+cafe: which day is slowest? => ask {sum total; by date:weekday; sort value asc; limit 1} {sum total; by date:day; sort value asc; limit 1}
+cafe: what sold today => sum total; time date day 0..0
+cafe: how many customers came in yesterday => cannot missing
+cafe: cash vs card => ask {sum total; by pay; where pay=Card|Cash} {sum qty; by pay; where pay=Card|Cash}
+cafe: total cost of croissants last month => sum cost; where product=Croissant; time date month -1..-1
+cafe: sales growth by month => ask {sum total; by date:month; time date week 0..0; vs previous_period; sort change desc; limit 1} {sum total; by date:month; time date month 0..0; vs previous_period; sort change desc; limit 1} {sum total; by date:month; time date year 0..0; vs previous_period; sort change desc; limit 1}
+cafe: is Saturday better than Sunday? => sum total; by date:weekday; where date on 06; sort value desc; limit 1
+cafe: what did I sell the most yesterday morning? => ask {sum total; by product; where hour ..11; time date day -1..-1; limit 1} {sum qty; by product; where hour ..11; time date day -1..-1; limit 1}
+cafe: revenue last 30 days => sum total; time date day -29..0
+cafe: sales since September => sum total; time date 2026-09-01..2026-12-13
+cafe: what's my profit margin on lattes => (sum total - sum cost) / sum total; where product=Latte
+builder: how much have I spent on materials for Marlowe => sum exp.amount; where exp.category=Materials & proj.client=Marlowe Dental LLC
+builder: which customers haven't paid => (sum inv.amount - sum pay.amount); by inv.client
+builder: money coming in this month => sum pay.amount; time pay.date month 0..0
+builder: how much profit did I make this year => (sum inv.amount - sum exp.amount); time inv.date+exp.date year 0..0
+builder: what's my most profitable project => (sum inv.amount - sum exp.amount) / sum inv.amount; by proj.project; limit 1
+builder: invoices due next week => count inv; time inv.due week 1..1
+builder: labor costs by month => sum exp.amount; by exp.date:month; where exp.category=Labor
+builder: how much did the kitchen job cost => sum exp.amount; where exp.project=Bakery kitchen
+shop: what's my return rate => count ret / count ord
+shop: why do people return the apron => cannot why
+shop: orders by city last month => ask {count ord; by cus.city; time ord.date month -1..-1} {sum ord.total; by cus.city; time ord.date month -1..-1}
+shop: which customers buy the most often => count ord; by ord.customer; limit 5
+shop: how many repeat customers => cannot missing
+# not answered yet, shop: sales from Instagram
+shop: best month ever => sum ord.total; by ord.date:month; sort value desc; limit 1
+shop: sales this month vs same month last year => sum ord.total; time ord.date month 0..0; vs year_before
+shop: sales this year by month compared to last year => sum ord.total; by ord.date:month; time ord.date year 0..0; vs previous_period
+cafe: average sales on saturdays => sum total / count_distinct date; where date on 6
+cafe: sales the week of November 9 => sum total; time date 2026-11-09..2026-11-15
+builder: what percentage of expenses is labor => share sum exp.amount; where exp.category=Labor
+cafe: Average sales per day in November => sum total / count_distinct date; time date 2026-11-01..2026-11-30

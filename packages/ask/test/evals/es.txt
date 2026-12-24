@@ -162,8 +162,8 @@ cafe: hola => cannot not_a_question
 cafe: ¿qué barista vende más? => cannot unknown_word
 cafe: ventas de 2019 => cannot out_of_range
 cafe: ¿quién me debe? => cannot missing
-cafe: ventas de los fines de semana => cannot not_supported
-cafe: ¿Qué porcentaje de las ventas es latte? => cannot not_supported
+cafe: ventas de los fines de semana => sum total; where date on 06
+cafe: ¿Qué porcentaje de las ventas es latte? => share sum total; where product=Latte
 cafe: ¿qué productos no se vendieron el mes pasado? => cannot not_supported
 tienda: ¿cuánta ganancia tuvimos? => cannot missing
 tienda: ¿Qué empleado vendió más? => cannot missing

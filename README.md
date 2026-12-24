@@ -23,7 +23,7 @@ Three invented businesses are ready to ask: a café, a remodeling company and an
 | The numbers are right | 2,500 random questions are also answered by a real Postgres database, and total, groups and rows must be the same. No difference is accepted |
 | Every number knows its rows | Every value carries its row numbers. Adding those rows by hand must give the same number |
 | Nothing is repaired in silence | 70 difficult files, each with the exact list of notices it must give |
-| It does not answer another question | 307 questions with their exact answer. With 210 that it had never seen, 8 were answered wrong the first time; [the whole count is here](docs/evals.md) |
+| It does not answer another question | 307 questions with their exact answer. With 349 that it had never seen, 9 were answered wrong the first time; [the whole count is here](docs/evals.md) |
 | No number is invented in a sentence | Every number of every sentence must be in the result of the calculation |
 | Your file stays with you | A test fails if the page calls another site, and the page itself forbids it to the browser |
 | It works for everybody | The whole tour in a real browser, in 4 sizes and 2 languages: keyboard, screen reader labels, less motion, and no accessibility error found by axe |
@@ -35,7 +35,7 @@ It opens in under 2 seconds on a simulated slow phone network, with less than 12
 
 - **It is not a chatbot.** The demo understands questions with rules written for it. It knows many ways of asking, not all of them, and says so when it does not understand.
 - **A real AI model is ready, and has never been run.** The piece that puts Claude in the place of the rules is written and tested with hand-made replies, without a real key. The model would only turn the question into a plan: it never sees your rows, and never calculates. [How it works](docs/ai.md).
-- It does not say percentages of a total, some days of the week, or two answers at once.
+- It does not give the percentage of each part at once, compare two groups of days, or answer two questions together.
 - It does not predict, give advice or explain why.
 - It does not save your file or your questions. When you close the page, they are gone.
 - It has been tested in Chromium, with a short visit in Firefox and WebKit. Not on a real phone, and dictation has not been tried with a real voice.

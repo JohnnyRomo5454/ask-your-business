@@ -25,8 +25,8 @@ file ─▶ table ─▶ meaning ─▶ (question ─▶ ask ─▶ plan) ─▶
 
 The only thing that crosses from language to numbers. A closed and versioned JSON:
 
-- `measure`: sum, count, distinct count, average, minimum or maximum of a column, a difference of two measures, or a ratio
-- `filters`: equals, one of, contains, between, empty, and time ranges
+- `measure`: sum, count, distinct count, average, minimum or maximum of a column, a difference of two measures, a ratio, or a share of the total
+- `filters`: equals, one of, contains, between, empty, some days of the week, and time ranges
 - `time`: absolute, or relative to a reference day that is always given
 - `groupBy`: up to two columns, a period (day, week, month, quarter, year) or the day of the week
 - `compare`: with the previous period, or the same one a year before

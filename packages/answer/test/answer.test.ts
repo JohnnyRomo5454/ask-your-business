@@ -113,6 +113,30 @@ describe('sentences', () => {
     expect(say('es', 'facturas', 'facturas.vencimiento')).toBe('Hubo 4 facturas con vencimiento en diciembre de 2026.');
   });
 
+  it('a part of the whole says of what, and its rows are the ones of the part', () => {
+    const share = (language: Language, filters: PlanInput['filters']) => first(sampleWorld('cafe', language), { measure: { op: 'share', of: { op: 'sum', column: language === 'en' ? 'sales.total' : 'ventas.total' } }, filters }, language);
+    const latte = share('en', [{ op: 'equals', column: 'sales.product', value: 'Latte' }]);
+    expect([latte.headline, latte.sentence, latte.detail]).toEqual(['16.3%', '16.3% of what you sold was Latte.', '$7,847.00 out of $48,015.50.']);
+    expect(latte.rows).toEqual(first(sampleWorld('cafe', 'en'), { measure: { op: 'sum', column: 'sales.total' }, filters: [{ op: 'equals', column: 'sales.product', value: 'Latte' }] }).rows);
+    expect(share('es', [{ op: 'equals', column: 'ventas.forma_de_pago', value: 'Tarjeta' }]).sentence).toBe('El 65.5% de lo que vendiste fue con Tarjeta.');
+  });
+
+  it('says which days and which hours, after what was sold', () => {
+    const say = (language: Language, days: number[], not = false): string => {
+      const [table, date, hour, product, total] = language === 'en' ? ['sales', 'date', 'hour', 'product', 'total'] : ['ventas', 'fecha', 'hora', 'producto', 'total'];
+      return first(sampleWorld('cafe', language), { measure: { op: 'sum', column: `${table}.${total}` }, filters: [{ op: 'between', column: `${table}.${hour}`, min: null, max: '11' }, { op: 'weekday', column: `${table}.${date}`, days, not }, { op: 'equals', column: `${table}.${product}`, value: 'Latte' }] }, language).sentence.replace(/[$][\d,.]+/, '$');
+    };
+    expect(say('en', [6, 0])).toBe('You sold $ of Latte on Saturdays and Sundays before 12 pm.');
+    expect(say('es', [1, 2, 3, 4, 5])).toBe('Vendiste $ de Latte de lunes a viernes antes de las 12:00.');
+    expect(say('es', [0], true)).toBe('Vendiste $ de Latte sin contar los domingos antes de las 12:00.');
+  });
+
+  it('two weeks of last year are not a year to compare with', () => {
+    const year = { column: 'sales.date', range: { kind: 'relative', unit: 'year', from: 0, to: 0 } } as const;
+    const block = first(sampleWorld('cafe', 'en'), { measure: { op: 'sum', column: 'sales.total' }, time: year, compare: 'year_before' }, 'en', '2026-12-13');
+    expect(block.detail).toBe('Your file starts on December 1, 2025, so there is not enough to compare with the same days a year before.');
+  });
+
   it('singular and plural, in both languages', () => {
     const one = smallWorld([...SALES, ['2026-12-10', 'Tea', '$3.00', '$1.00', '1']]);
     const two = smallWorld([...SALES, ['2026-12-10', 'Tea', '$3.00', '$1.00', '1'], ['2026-12-11', 'Tea', '$3.00', '$1.00', '1']]);
@@ -129,10 +153,10 @@ describe('sentences', () => {
     expect(of('Pie').sentence).toBe('You sold −$250.00 of Pie.');
     expect(of('Cake').sentence).toBe('You sold $0.00 of Cake.');
     const profit = { op: 'difference', left: sum, right: { op: 'sum', column: 'things.cost' } } as const;
-    expect(first(world, { measure: profit, filters: [{ op: 'equals', column: 'things.item', value: 'Pie' }] }).sentence).toBe('You lost $251.00 of Pie, after costs.');
+    expect(first(world, { measure: profit, filters: [{ op: 'equals', column: 'things.item', value: 'Pie' }] }).sentence).toBe('You lost $251.00 on Pie, after costs.');
     // A margin over nothing sold has no value, and it says so instead of showing 0 %.
     const margin = first(world, { measure: { op: 'ratio', top: profit, bottom: sum }, filters: [{ op: 'equals', column: 'things.item', value: 'Cake' }] });
-    expect([margin.sentence, margin.headline]).toEqual(['There is not enough to calculate that of Cake.', null]);
+    expect([margin.sentence, margin.headline]).toEqual(['There is not enough to calculate that on Cake.', null]);
   });
 
   it('a percentage over zero is not infinite: there was nothing', () => {

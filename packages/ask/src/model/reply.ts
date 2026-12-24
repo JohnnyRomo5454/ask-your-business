@@ -43,12 +43,14 @@ export const REPLY_SCHEMA: Schema = {
     simple: oneOf(object({ op: only('count'), table: TEXT }), ...['sum', 'average', 'min', 'max', 'count_distinct'].map(simple)),
     difference: object({ op: only('difference'), left: { $ref: '#/$defs/simple' }, right: { $ref: '#/$defs/simple' } }),
     ratio: object({ op: only('ratio'), top: oneOf({ $ref: '#/$defs/simple' }, { $ref: '#/$defs/difference' }), bottom: { $ref: '#/$defs/simple' } }),
+    share: object({ op: only('share'), of: oneOf(object({ op: only('count'), table: TEXT }), simple('sum')) }),
     filter: oneOf(
       object({ op: only('equals'), column: TEXT, value: oneOf(TEXT, BOOLEAN), not: BOOLEAN }),
       object({ op: only('one_of'), column: TEXT, values: { type: 'array', items: oneOf(TEXT, BOOLEAN) }, not: BOOLEAN }),
       object({ op: only('contains'), column: TEXT, text: TEXT, not: BOOLEAN }),
       object({ op: only('between'), column: TEXT, min: oneOf(TEXT, NULL), max: oneOf(TEXT, NULL), not: BOOLEAN }),
       object({ op: only('empty'), column: TEXT, not: BOOLEAN }),
+      object({ op: only('weekday'), column: TEXT, days: { type: 'array', items: WHOLE }, not: BOOLEAN }),
     ),
     time: object({
       column: TEXT,
@@ -57,7 +59,7 @@ export const REPLY_SCHEMA: Schema = {
     group: oneOf(object({ by: only('column'), column: TEXT }), object({ by: only('period'), column: TEXT, period: PERIOD }), object({ by: only('weekday'), column: TEXT })),
     plan: object({
       version: only(1),
-      measure: oneOf({ $ref: '#/$defs/simple' }, { $ref: '#/$defs/difference' }, { $ref: '#/$defs/ratio' }),
+      measure: oneOf({ $ref: '#/$defs/simple' }, { $ref: '#/$defs/difference' }, { $ref: '#/$defs/ratio' }, { $ref: '#/$defs/share' }),
       filters: { type: 'array', items: { $ref: '#/$defs/filter' } },
       time: oneOf({ $ref: '#/$defs/time' }, NULL),
       groupBy: { type: 'array', items: { $ref: '#/$defs/group' } },

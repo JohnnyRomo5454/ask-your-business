@@ -1,0 +1,108 @@
+# What an owner asks on a normal day, written before looking at the rules (the first half) and while improving them (the rest). See docs/evals.md.
+cafe: ¿Cuánto vendí este mes? => sum total; time date month 0..0
+cafe: ¿Cuánto gané este mes? => ask {sum total; time date month 0..0} {(sum total - sum cost); time date month 0..0}
+cafe: ¿Cuáles son mis productos más vendidos? => ask {sum total; by product; limit 5} {sum qty; by product; limit 5}
+cafe: ¿Qué es lo que menos se vende? => ask {sum total; by product; sort value asc; limit 1} {sum qty; by product; sort value asc; limit 1}
+cafe: ¿A qué hora vendo más? => sum total; by hour; limit 1
+cafe: ¿Cuál fue mi mejor día? => ask {sum total; by date:weekday; sort value desc; limit 1} {sum total; by date:day; sort value desc; limit 1}
+cafe: ¿Cuál fue el mejor mes del año? => sum total; by date:month; time date year 0..0; sort value desc; limit 1
+cafe: ¿Cómo voy comparado con el mes pasado? => sum total; time date month 0..0; vs previous_period
+cafe: ¿Estoy vendiendo más o menos que antes? => ask {sum total; time date week 0..0; vs previous_period} {sum total; time date month 0..0; vs previous_period} {sum total; time date year 0..0; vs previous_period}
+cafe: ¿Cuánto vendo en promedio al día? => sum total / count_distinct date
+cafe: ¿Qué porcentaje de mis ventas es café? => cannot missing
+cafe: ventas de latte => sum total; where product=Latte
+cafe: ¿Cuántos lattes vendí ayer? => sum qty; where product=Latte; time date day -1..-1
+cafe: dame el total de ventas del año => sum total; time date year 0..0
+cafe: ¿Cuánto vendí los sábados? => sum total; where date on 6
+cafe: compara enero con febrero => sum total; time date 2026-02-01..2026-02-28; vs previous_period
+cafe: ¿Qué se vende más por la mañana? => ask {sum total; by product; where hour ..11; limit 1} {sum qty; by product; where hour ..11; limit 1}
+cafe: ¿Cómo pagan mis clientes? => sum total; by pay
+cafe: ¿Cuántas ventas hice hoy? => count sales; time date day 0..0
+cafe: ¿Qué categoría me deja más ganancia? => (sum total - sum cost); by category; limit 1
+cafe: ventas de la última semana => sum total; time date week -1..-1
+cafe: ¿Por qué bajaron las ventas? => cannot why
+cafe: ¿Cuánto vendí entre el 1 y el 15 de noviembre? => sum total; time date 2026-11-01..2026-11-15
+cafe: ¿Qué debería dejar de vender? => cannot advice
+builder: ¿Quién me debe dinero? => (sum inv.amount - sum pay.amount); by inv.client
+builder: ¿Cuánto me deben en total? => (sum inv.amount - sum pay.amount)
+builder: ¿Qué facturas están vencidas? => count inv; where inv.status=Vencida
+builder: ¿Quién es mi mejor cliente? => sum inv.amount; by inv.client; limit 1
+builder: ¿En qué gasto más? => sum exp.amount; by exp.category; limit 1
+builder: ¿Cuánto gané este año? => ask {sum inv.amount; time inv.date year 0..0} {(sum inv.amount - sum exp.amount); time inv.date+exp.date year 0..0}
+builder: ¿Qué obra me dejó más ganancia? => (sum inv.amount - sum exp.amount); by proj.project; limit 1
+builder: ¿Cuánto gasté en materiales el mes pasado? => sum exp.amount; where exp.category=Materiales; time exp.date month -1..-1
+builder: ¿Cuánto tardan en pagarme? => average inv.late
+builder: ¿Cuántos proyectos hice este año? => count_distinct inv.project; time inv.date year 0..0
+builder: facturas sin pagar => count inv; where not inv.status=Pagada
+builder: ¿Cuánto facturé en octubre? => sum inv.amount; time inv.date 2026-10-01..2026-10-31
+builder: ¿Cuál es la factura más grande? => max inv.amount
+builder: lista de clientes => ask {sum inv.amount; by inv.client} {count inv; by inv.client}
+shop: ¿Cuál es el producto que más se devuelve? => count ret; by ord.product; limit 1
+shop: ¿De dónde vienen mis clientes? => count cus; by cus.city
+shop: ¿Cuántos pedidos tuve en el Black Friday? => count ord; time ord.date 2026-11-27..2026-11-27
+shop: ¿Cuál es el valor promedio de un pedido? => average ord.total
+shop: ¿Cuánto perdí en devoluciones? => sum ret.refund
+shop: ¿Qué ciudad compra más? => sum ord.total; by cus.city; limit 1
+shop: ¿Cuántos clientes nuevos tengo? => cannot missing
+shop: ¿Cuánto gasto en envíos? => cannot missing
+# not answered yet, shop: ventas por país
+cafe: ¿Cuánto vendí el sábado? => sum total; time date 2026-12-12..2026-12-12
+cafe: ventas del viernes => ask {sum total; where date on 5} {sum total; time date 2026-12-11..2026-12-11}
+cafe: ¿Vendo más los sábados o los domingos? => sum total; by date:weekday; where date on 06; sort value desc; limit 1
+cafe: Cuántos croissants salieron en octubre sin contar sábados ni domingos => sum qty; where not date on 06 & product=Croissant; time date 2026-10-01..2026-10-31
+cafe: ventas de lunes a viernes por mes => sum total; by date:month; where date on 12345
+cafe: ¿Cuánto vendí esta mañana? => sum total; where hour ..11; time date day 0..0
+cafe: ¿Cuánto voy a vender mañana? => cannot prediction
+cafe: cuánto vendí a las 8 de la mañana => sum total; where hour=8
+cafe: ¿Qué porcentaje de mis ventas es latte este mes? => share sum total; where product=Latte; time date month 0..0
+cafe: qué porcentaje de las ventas se paga con tarjeta => share sum total; where pay=Tarjeta
+cafe: porcentaje de ventas por categoría => cannot not_supported
+builder: ganancia de este año => (sum inv.amount - sum exp.amount); time inv.date+exp.date year 0..0
+builder: ganancia por mes => (sum inv.amount - sum exp.amount); by inv.date+exp.date:month
+builder: qué porcentaje de los gastos es materiales => share sum exp.amount; where exp.category=Materiales
+cafe: ¿qué día del mes vendo más? => cannot not_supported
+cafe: el mejor día de la semana => sum total; by date:weekday; sort value desc; limit 1
+cafe: ventas entre semana => sum total; where date on 12345
+cafe: ventas por día los sábados de noviembre => sum total; by date:day; where date on 6; time date 2026-11-01..2026-11-30
+cafe: ¿Qué se vende más por la mañana en dinero? => sum total; by product; where hour ..11; limit 1
+cafe: ventas de latte los lunes por la mañana en octubre => sum total; where date on 1 & hour ..11 & product=Latte; time date 2026-10-01..2026-10-31
+builder: ¿Qué porcentaje de las facturas está sin pagar? => share count inv; where not inv.status=Pagada
+cafe: ¿Cuál es mi producto estrella? => ask {sum total; by product; limit 1} {sum qty; by product; limit 1}
+cafe: ¿Cuánto vendo un domingo normal? => sum total / count_distinct date; where date on 0
+cafe: ventas del fin de semana pasado => sum total; time date 2026-12-05..2026-12-06
+cafe: ¿Cuánto vendí la semana del 9 de noviembre? => sum total; time date 2026-11-09..2026-11-15
+cafe: necesito las ventas de octubre por producto => sum total; by product; time date 2026-10-01..2026-10-31
+cafe: ¿qué producto casi no se vende? => ask {sum total; by product; sort value asc; limit 1} {sum qty; by product; sort value asc; limit 1}
+cafe: ¿Cuál es el día más flojo? => ask {sum total; by date:weekday; sort value asc; limit 1} {sum total; by date:day; sort value asc; limit 1}
+# not answered yet, cafe: cuántos cafés vendo al día
+cafe: ¿cuál es mi margen? => (sum total - sum cost) / sum total
+cafe: cuánto me costó el latte este año => sum cost; where product=Latte; time date year 0..0
+cafe: ventas de diciembre vs noviembre => sum total; time date 2026-12-01..2026-12-31; vs previous_period
+cafe: ventas por hora los fines de semana => sum total; by hour; where date on 06
+cafe: ¿Qué vendí ayer? => sum total; time date day -1..-1
+cafe: ¿Qué se vendió hoy? => sum total; time date day 0..0
+cafe: top 3 productos del mes => sum total; by product; time date month 0..0; limit 3
+cafe: ¿Cuál fue la venta más grande? => max total
+cafe: ¿Cuánto efectivo entró esta semana? => sum total; where pay=Efectivo; time date week 0..0
+cafe: ticket promedio por mes => average total; by date:month
+cafe: ¿En qué mes vendí menos? => sum total; by date:month; sort value asc; limit 1
+cafe: ¿Cuánto crecieron las ventas este año? => sum total; time date year 0..0; vs previous_period
+builder: ¿Cuánto me debe Marlowe? => (sum inv.amount - sum pay.amount); where inv.client=Marlowe Dental LLC
+builder: ¿Qué facturas vencen este mes? => count inv; time inv.due month 0..0
+builder: ¿Cuánto he gastado en mano de obra? => sum exp.amount; where exp.category=Mano de obra
+builder: ¿En qué obra perdí dinero? => (sum inv.amount - sum exp.amount); by proj.project; sort value asc; limit 1
+builder: gastos de octubre por categoría => sum exp.amount; by exp.category; time exp.date 2026-10-01..2026-10-31
+builder: ¿Cuánto cobré el mes pasado? => sum pay.amount; time pay.date month -1..-1
+builder: ¿A qué proveedor le compro más? => sum exp.amount; by exp.supplier; limit 1
+builder: ¿Quién paga más tarde? => average inv.late; by inv.client; limit 1
+builder: gastos del mes => sum exp.amount; time exp.date month 0..0
+builder: ¿Cuánto me falta cobrar de la obra del segundo piso? => (sum inv.amount - sum pay.amount); where inv.project=Segundo piso
+shop: ¿Cuál es mi mejor cliente? => sum ord.total; by ord.customer; limit 1
+shop: ¿Cuántas devoluciones hubo este mes? => count ret; time ret.date month 0..0
+shop: ¿Por qué devuelven el delantal? => cannot why
+shop: ¿Cuántas veces ha comprado cada cliente? => count ord; by ord.customer
+shop: ventas por canal este año => sum ord.total; by ord.channel; time ord.date year 0..0
+shop: ¿Qué se vende más en Alder Bay? => ask {sum ord.total; by ord.product; where cus.city=Alder Bay; limit 1} {sum ord.qty; by ord.product; where cus.city=Alder Bay; limit 1}
+cafe: ventas de este año comparadas con el año pasado => sum total; time date year 0..0; vs previous_period
+cafe: ¿Cuánto vendo en promedio los sábados? => sum total / count_distinct date; where date on 6
+cafe: ventas promedio por día de la semana => sum total / count_distinct date; by date:weekday

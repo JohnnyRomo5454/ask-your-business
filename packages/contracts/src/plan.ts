@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ColumnRef, IsoDay, PeriodName, TableId } from './common.ts';
+import { ColumnRef, IsoDay, PeriodName, TableId, tableOf } from './common.ts';
 
 export const PLAN_VERSION = 1;
 
@@ -23,7 +23,13 @@ export const RatioMeasure = z.strictObject({
   bottom: SimpleMeasure,
 });
 
-export const Measure = z.union([SimpleMeasure, DifferenceMeasure, RatioMeasure]);
+/** What part of the whole passes the filters: "what percentage of sales is coffee". The whole keeps the time and forgets the filters. */
+export const ShareMeasure = z.strictObject({
+  op: z.literal('share'),
+  of: z.discriminatedUnion('op', [z.strictObject({ op: z.literal('count'), table: TableId }), z.strictObject({ op: z.literal('sum'), column: ColumnRef })]),
+});
+
+export const Measure = z.union([SimpleMeasure, DifferenceMeasure, RatioMeasure, ShareMeasure]);
 export type Measure = z.infer<typeof Measure>;
 
 /** A number is written as text ("12.50") so that it never passes through a floating point. */
@@ -39,6 +45,8 @@ export const Filter = z.discriminatedUnion('op', [
     .strictObject({ op: z.literal('between'), column: ColumnRef, min: z.string().nullable(), max: z.string().nullable(), not: negated })
     .refine((filter) => filter.min !== null || filter.max !== null, 'At least one end'),
   z.strictObject({ op: z.literal('empty'), column: ColumnRef, not: negated }),
+  /** Some days of the week of a date, from 0 (Sunday) to 6 (Saturday). */
+  z.strictObject({ op: z.literal('weekday'), column: ColumnRef, days: z.array(z.int().min(0).max(6)).min(1).max(7), not: negated }),
 ]);
 export type Filter = z.infer<typeof Filter>;
 
@@ -55,9 +63,12 @@ export const TimeRange = z.discriminatedUnion('kind', [
 ]);
 export type TimeRange = z.infer<typeof TimeRange>;
 
+/** When two tables are measured at once and each one has its own date: this is the date of the second one. */
+const second = ColumnRef.optional();
+
 export const GroupBy = z.discriminatedUnion('by', [
   z.strictObject({ by: z.literal('column'), column: ColumnRef }),
-  z.strictObject({ by: z.literal('period'), column: ColumnRef, period: PeriodName }),
+  z.strictObject({ by: z.literal('period'), column: ColumnRef, second, period: PeriodName }),
   z.strictObject({ by: z.literal('weekday'), column: ColumnRef }),
 ]);
 export type GroupBy = z.infer<typeof GroupBy>;
@@ -67,7 +78,7 @@ export const Plan = z
     version: z.literal(PLAN_VERSION),
     measure: Measure,
     filters: z.array(Filter).max(8).default([]),
-    time: z.strictObject({ column: ColumnRef, range: TimeRange }).nullable().default(null),
+    time: z.strictObject({ column: ColumnRef, second, range: TimeRange }).nullable().default(null),
     groupBy: z.array(GroupBy).max(2).default([]),
     compare: z.enum(['previous_period', 'year_before']).nullable().default(null),
     sort: z.strictObject({ by: z.enum(['value', 'group', 'change']), direction: z.enum(['asc', 'desc']) }).nullable().default(null),
@@ -78,6 +89,7 @@ export const Plan = z
     if (first && second && first.column === second.column && first.by === second.by) {
       context.addIssue({ code: 'custom', path: ['groupBy', 1], message: 'The same column twice' });
     }
+    if (plan.measure.op === 'share' && plan.filters.length === 0) context.addIssue({ code: 'custom', path: ['measure'], message: 'Everything is all of it: a share needs a filter' });
     if (plan.compare && !plan.time) context.addIssue({ code: 'custom', path: ['compare'], message: 'Nothing to compare without a time range' });
     if (plan.sort?.by === 'change' && !plan.compare) context.addIssue({ code: 'custom', path: ['sort'], message: 'No change without a comparison' });
     if ((plan.limit !== null || plan.sort !== null) && plan.groupBy.length === 0) {
@@ -92,16 +104,24 @@ export function columnsOf(plan: Plan): ColumnRef[] {
   const refs = new Set<ColumnRef>();
   for (const part of partsOf(plan.measure)) if ('column' in part) refs.add(part.column);
   for (const filter of plan.filters) refs.add(filter.column);
-  if (plan.time) refs.add(plan.time.column);
-  for (const group of plan.groupBy) refs.add(group.column);
+  for (const one of [...(plan.time ? [plan.time] : []), ...plan.groupBy]) {
+    refs.add(one.column);
+    if ('second' in one && one.second) refs.add(one.second);
+  }
   return [...refs];
 }
 
 /** The simple operations inside a measure, in order. */
 export function partsOf(measure: Measure): SimpleMeasure[] {
   if (measure.op === 'difference') return [measure.left, measure.right];
+  if (measure.op === 'share') return [measure.of, measure.of];
   if (measure.op === 'ratio') return [...partsOf(measure.top), measure.bottom];
   return [measure];
+}
+
+/** The date that places the rows of a table: its own one, when the plan names one for each. */
+export function dateFor(dated: { readonly column: ColumnRef; readonly second?: ColumnRef | undefined }, table: TableId): ColumnRef {
+  return dated.second && tableOf(dated.second) === table ? dated.second : dated.column;
 }
 
 export const PlanProblem = z.strictObject({

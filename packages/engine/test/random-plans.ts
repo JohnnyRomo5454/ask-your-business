@@ -27,9 +27,10 @@ export function randomPlan(data: Dataset, joins: readonly Join[], { below, pick,
     if (chance(20) || numeric.length === 0) return chance(70) ? { op: 'count', table: own[0]?.ref.split('.')[0] ?? '' } : { op: 'count_distinct', column: pick(own).ref };
     return { op: pick(['sum', 'sum', 'sum', 'average', 'min', 'max'] as const), column: pick(numeric).ref };
   };
+  const whole = (one: SimpleMeasure, id: string) => (one.op === 'count' || one.op === 'count_distinct' ? { op: 'count' as const, table: id } : { op: 'sum' as const, column: one.column });
   const other = chance(25) ? pick(data.tables) : table;
-  const kind = below(10);
-  const measure: PlanInput['measure'] = kind < 7 ? simple(table.columns)
+  const kind = below(11);
+  const measure: PlanInput['measure'] = kind === 10 ? { op: 'share', of: whole(simple(table.columns), table.id) } : kind < 7 ? simple(table.columns)
     : kind === 7 ? { op: 'difference', left: simple(table.columns), right: simple(other.columns) }
       : { op: 'ratio', top: chance(50) ? simple(table.columns) : { op: 'difference', left: simple(table.columns), right: simple(table.columns) }, bottom: simple(other.columns) };
 
@@ -39,10 +40,11 @@ export function randomPlan(data: Dataset, joins: readonly Join[], { below, pick,
     if (typeof cell === 'bigint') return decimalToString({ units: cell, scale: column.scale });
     return typeof cell === 'number' ? toIso(cell) : cell;
   };
-  const filters: PlanInput['filters'] = Array.from({ length: pick([0, 0, 1, 1, 2, 3]) }, () => {
+  const filters: PlanInput['filters'] = Array.from({ length: pick([kind === 10 ? 1 : 0, kind === 10 ? 1 : 0, 1, 1, 2, 3]) }, () => {
     const column = pick(reachable);
     const not = chance(20);
     const ref: ColumnRef = column.ref;
+    if (column.type === 'date' && chance(40)) return { op: 'weekday' as const, column: ref, days: [below(7), below(7)], not };
     switch (below(5)) {
       case 0: return { op: 'one_of' as const, column: ref, values: [sample(column), sample(column), sample(column)], not };
       case 1: return { op: 'empty' as const, column: ref, not };
@@ -58,10 +60,13 @@ export function randomPlan(data: Dataset, joins: readonly Join[], { below, pick,
   });
 
   const dates = reachable.filter((column) => column.type === 'date');
-  const time = dates.length > 0 && chance(60) ? { column: pick(dates).ref, range: range({ below, pick, chance }) } : null;
+  // The date of the other table, for the parts that have their own.
+  const own = other === table || chance(30) ? undefined : other.columns.find((column) => column.type === 'date')?.ref;
+  const second = own ? { second: own } : {};
+  const time = dates.length > 0 && chance(60) ? { column: pick(dates).ref, ...second, range: range({ below, pick, chance }) } : null;
   const groupBy: PlanInput['groupBy'] = Array.from({ length: pick([0, 1, 1, 1, 2]) }, () => {
     const date = time && chance(70) ? time.column : dates.length > 0 ? pick(dates).ref : null;
-    if (date && chance(50)) return chance(25) ? { by: 'weekday' as const, column: date } : { by: 'period' as const, column: date, period: pick(['day', 'week', 'month', 'quarter', 'year'] as const) };
+    if (date && chance(50)) return chance(25) ? { by: 'weekday' as const, column: date } : { by: 'period' as const, column: date, ...second, period: pick(['day', 'week', 'month', 'quarter', 'year'] as const) };
     return { by: 'column' as const, column: pick(reachable).ref };
   });
   const compare = time && chance(45) ? pick(['previous_period', 'year_before'] as const) : null;

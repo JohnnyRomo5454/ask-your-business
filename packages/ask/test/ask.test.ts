@@ -41,6 +41,13 @@ describe('the 150 questions of the last review', () => {
   });
 });
 
+describe('the common questions of an owner', () => {
+  it.each(['en', 'es'] as const)('in %s: what was answered then is still answered the same', (language) => {
+    const result = score(readCases(`common-${language}`, language), (one, previous) => ask(one.world, language, one.text, previous), briefReply);
+    expect(result.wrong.map((one) => `${one.case.text}: ${one.got}`)).toEqual([]);
+  });
+});
+
 /** In the review, these got the answer to another question, said with confidence. */
 describe('questions that were taken for another one', () => {
   it.each<[SampleId, Language, string, string]>([
@@ -58,9 +65,14 @@ describe('questions that were taken for another one', () => {
     ['builder', 'en', 'how many invoices in june and how much money', 'ask {count inv; time inv.date 2026-06-01..2026-06-30} {sum inv.amount; time inv.date 2026-06-01..2026-06-30}'],
   ])('%s, %s: %s', (id, language, text, expected) => expect(briefReply(ask(id, language, text))).toBe(expected));
 
-  it('a share of the total cannot be said, and the offer is the one thing that shows it', () => {
-    const reply = ask('cafe', 'en', 'what percentage of sales is paid by card');
-    expect(reply.kind === 'cannot' && reply.choices.map((choice) => `${choice.label}: ${brief(choice.plan)}`)[0]).toBe('Every part, by payment method: sum total; by pay');
+  it('a percentage of each part cannot be said, and the offer is the one thing that shows it', () => {
+    const reply = ask('cafe', 'en', 'percentage of sales by category');
+    expect(reply.kind === 'cannot' && reply.choices.map((choice) => `${choice.label}: ${brief(choice.plan)}`)[0]).toBe('The amount of each part: sum total; by category');
+  });
+
+  it('two groups of days are not added up as one', () => {
+    expect(briefReply(ask('cafe', 'es', 'ventas entre semana y el fin de semana'))).toBe('cannot not_supported');
+    expect(briefReply(ask('cafe', 'en', 'weekends vs weekdays sales'))).not.toMatch(/^sum/);
   });
 });
 
@@ -71,7 +83,7 @@ describe('questions that look like another one', () => {
     ['builder', 'clientes que deben más de 5000', 'cannot not_supported'],
     ['builder', 'how much do we owe', 'cannot missing'],
     ['builder', 'paid vs unpaid invoices', 'cannot not_supported'],
-    ['builder', 'profit this month', 'cannot not_supported'],
+    ['builder', 'profit this month', '(sum inv.amount - sum exp.amount); time inv.date+exp.date month 0..0'],
     ['builder', 'how much did we pay Copperline Wood', 'sum exp.amount; where exp.supplier=Copperline Wood'],
     ['cafe', 'best and worst product', 'ask {sum total; by product; limit 1} {sum total; by product; sort value asc; limit 1}'],
     ['cafe', 'sales between 2025 and 2026', 'sum total; time date 2025-01-01..2026-12-31'],

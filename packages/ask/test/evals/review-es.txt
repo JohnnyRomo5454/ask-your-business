@@ -61,7 +61,7 @@ builder: cuanto nos pagaron con cheque el mes pasdo => sum pay.amount; where pay
 # not answered yet, builder: que factura fue la que mas se tardaron en pagarnos
 builder: De julio a septiembre cuánto se nos fue en permisos y alquiler de equipo juntos => sum exp.amount; by exp.category; where exp.category=Alquiler de equipo|Permisos; time exp.date 2026-07-01..2026-09-30
 # not answered yet, builder: cuanto falta por cobrar del segundo piso y para cuando vence
-builder: cuánto ganamos en agosto => cannot not_supported
+builder: cuánto ganamos en agosto => ask {sum inv.amount; time inv.date 2026-08-01..2026-08-31} {(sum inv.amount - sum exp.amount); time inv.date+exp.date 2026-08-01..2026-08-31}
 builder: Qué obra se nos pasó del presupuesto => cannot missing
 builder: cuánto le debemos a Alder Yard => cannot missing
 shop: quien es el que mas cosas nos devuelve => count ret; by ord.customer; limit 1

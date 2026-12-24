@@ -1,17 +1,18 @@
 import type { ColumnRef, Filter, Language, Measure, Plan, Role } from '@ayb/contracts';
 import { parseDecimal, parseIso } from '@ayb/exact';
-import { sayDay, show } from './format.ts';
+import { sayDay, show, WEEKDAYS } from './format.ts';
 import { ROWS, type Lookup } from './words.ts';
 
 /** What a question is about. The words of the answer depend on it, and never the numbers. */
 export type Topic =
   | 'sold' | 'invoiced' | 'received' | 'spent' | 'refunded' | 'cost' | 'units' | 'sum'
   | 'rows' | 'distinct' | 'average_row' | 'late' | 'average' | 'largest' | 'smallest' | 'date_first' | 'date_last'
-  | 'profit' | 'owed' | 'left' | 'margin' | 'return_rate' | 'per_day' | 'ratio';
+  | 'profit' | 'owed' | 'left' | 'margin' | 'return_rate' | 'per_day' | 'ratio' | 'share';
 
 export function topicOf(measure: Measure, lookup: Lookup): Topic {
   const main = (ref: ColumnRef): boolean => lookup.tableOf(ref)?.mainAmount === ref;
   switch (measure.op) {
+    case 'share': return 'share';
     case 'count': return 'rows';
     case 'count_distinct': return 'distinct';
     case 'sum': {
@@ -47,6 +48,7 @@ export const addsUp = (topic: Topic): boolean => ['sold', 'invoiced', 'received'
 
 /** The table whose rows the first part of a measure goes through. */
 export function rowsTable(measure: Measure): string {
+  if (measure.op === 'share') return rowsTable(measure.of);
   if (measure.op === 'ratio') return rowsTable(measure.top);
   if (measure.op === 'difference') return rowsTable(measure.left);
   return measure.op === 'count' ? measure.table : measure.column.slice(0, measure.column.indexOf('.'));
@@ -64,7 +66,7 @@ export function sayTotal(plan: Plan, topic: Topic, value: string, one: boolean, 
     average_row: `Each ${rows.one.en} was ${value} on average${scope}.`, late: `${rows.many.en.charAt(0).toUpperCase()}${rows.many.en.slice(1)}${scope} are ${value} days late on average, paid or not.`, average: `${name} is ${value} on average${scope}.`,
     largest: `The largest ${rows.one.en}${scope} was ${value}.`, smallest: `The smallest ${rows.one.en}${scope} was ${value}.`, date_first: `The first ${rows.one.en}${scope} was on ${value}.`, date_last: `The last ${rows.one.en}${scope} was on ${value}.`,
     profit: negative ? `You lost ${value}${scope}, after costs.` : `You were left with ${value}${scope}, after costs.`, owed: `They owe you ${value}${scope}.`, left: `The difference is ${value}${scope}.`,
-    margin: `Your margin was ${value}${scope}.`, return_rate: `${value} of the orders came back${scope}.`, per_day: `You sold ${value} a day on average${scope}.`, ratio: `The result is ${value}${scope}.`,
+    margin: `Your margin was ${value}${scope}.`, return_rate: `${value} of the orders came back${scope}.`, per_day: `You sold ${value} a day on average${scope}.`, ratio: `The result is ${value}${scope}.`, share: `The part is ${value}${scope}.`,
   };
   const es: Record<Topic, string> = {
     sold: `Vendiste ${value}${scope}.`, invoiced: `Facturaste ${value}${scope}.`, received: `Recibiste ${value}${scope}.`, spent: `Gastaste ${value}${scope}.`, refunded: `Devolviste ${value}${scope}.`,
@@ -75,7 +77,7 @@ export function sayTotal(plan: Plan, topic: Topic, value: string, one: boolean, 
     largest: `${rows.feminine ? 'La' : 'El'} ${rows.one.es} más grande${scope} fue de ${value}.`, smallest: `${rows.feminine ? 'La' : 'El'} ${rows.one.es} más ${rows.feminine ? 'pequeña' : 'pequeño'}${scope} fue de ${value}.`,
     date_first: `${rows.feminine ? 'La primera' : 'El primer'} ${rows.one.es}${scope} fue el ${value}.`, date_last: `${rows.feminine ? 'La última' : 'El último'} ${rows.one.es}${scope} fue el ${value}.`,
     profit: negative ? `Perdiste ${value}${scope}, después de los costos.` : `Te quedaron ${value}${scope}, después de los costos.`, owed: `Te deben ${value}${scope}.`, left: `La diferencia es ${value}${scope}.`,
-    margin: `Tu margen fue de ${value}${scope}.`, return_rate: `Volvió ${value} de los pedidos${scope}.`, per_day: `Vendiste ${value} al día en promedio${scope}.`, ratio: `El resultado es ${value}${scope}.`,
+    margin: `Tu margen fue de ${value}${scope}.`, return_rate: `Volvió ${value} de los pedidos${scope}.`, per_day: `Vendiste ${value} al día en promedio${scope}.`, ratio: `El resultado es ${value}${scope}.`, share: `La parte es ${value}${scope}.`,
   };
   return (language === 'en' ? en : es)[topic];
 }
@@ -138,13 +140,60 @@ const JOINS: Record<Language, Partial<Record<Role, string>>> = {
   es: { product: 'de', category: 'de', customer: 'de', project: 'en', supplier: 'con', channel: 'por', place: 'en', person: 'de', reason: 'por', payment_method: 'con', hour: 'a las' },
 };
 
+/** What money goes into, or comes from. */
+const THING: ReadonlySet<Role> = new Set<Role>(['product', 'category', 'project']);
+
 const list = (values: readonly string[], language: Language): string =>
   values.length < 2 ? (values[0] ?? '') : `${values.slice(0, -1).join(', ')} ${language === 'en' ? 'and' : /^(?:i|hi)/i.test(values.at(-1) ?? '') ? 'e' : 'y'} ${values.at(-1) ?? ''}`;
+
+/** " on Saturdays and Sundays", " los sábados y domingos". */
+function sayDays(days: readonly number[], not: boolean, language: Language): string {
+  const en = language === 'en';
+  const week = [1, 2, 3, 4, 5, 6, 0].filter((day) => days.includes(day));
+  const name = (day: number): string => `${WEEKDAYS[language][day] ?? ''}${en || /[^s]$/.test(WEEKDAYS.es[day] ?? '') ? 's' : ''}`;
+  if (week.length > 3 && week.every((day, i) => i === 0 || day === ((week[i - 1] ?? 0) + 1) % 7)) {
+    const [first, last] = [WEEKDAYS[language][week[0] ?? 0], WEEKDAYS[language][week.at(-1) ?? 0]];
+    return en ? `${not ? ' except' : ''} from ${first} to ${last}` : `${not ? ' sin contar' : ''} de ${first} a ${last}`;
+  }
+  return `${not ? (en ? ' except' : ' sin contar') : ''} ${en ? 'on' : 'los'} ${list(week.map(name), language)}`;
+}
+
+/** "Latte was 16.3% of what you sold in October 2026." `scope` is only the time: the filter is the subject. */
+export function sayShare(plan: Plan, value: string, scope: string, lookup: Lookup, language: Language): string {
+  if (plan.measure.op !== 'share') return '';
+  const topic = topicOf(plan.measure.of, lookup);
+  const rows = ROWS[lookup.rowIs(rowsTable(plan.measure))].many;
+  const name = 'column' in plan.measure.of ? lookup.name(plan.measure.of.column) : '';
+  const said: Partial<Record<Topic, readonly [string, string]>> = {
+    sold: ['what you sold', 'lo que vendiste'], invoiced: ['what you invoiced', 'lo que facturaste'], received: ['what you received', 'lo que recibiste'], spent: ['what you spent', 'lo que gastaste'],
+    refunded: ['what you gave back', 'lo que devolviste'], cost: ['your costs', 'tus costos'], units: ['the units you sold', 'las unidades que vendiste'], rows: [`the ${rows.en}`, `${ROWS[lookup.rowIs(rowsTable(plan.measure))].feminine ? 'las' : 'los'} ${rows.es}`],
+  };
+  const [en, es] = said[topic] ?? [name, name];
+  const thing = plan.filters.some((filter) => (filter.op === 'equals' || filter.op === 'one_of') && !filter.not && THING.has(lookup.role(filter.column)));
+  const phrase = sayFilters(plan.filters, lookup, language, topic).trim();
+  const part = thing ? phrase.replace(/^(?:of|de|on|en|for) /, '') : phrase;
+  // An invoice is still unpaid, and a sale already was of something.
+  const still = plan.filters.some((filter) => lookup.role(filter.column) === 'status');
+  const many = topic === 'units' || topic === 'rows';
+  return language === 'en' ? `${value} of ${en}${scope} ${still ? (many ? 'are' : 'is') : many ? 'were' : 'was'} ${part}.` : `El ${value} de ${es}${scope} ${still ? 'está' : 'fue'} ${part}.`;
+}
+
+/** " before 12 pm", " from 12 pm to 5:59 pm". */
+function sayHours(min: string | null, max: string | null, language: Language): string {
+  const en = language === 'en';
+  const say = (hour: number, minutes = ''): string => (en ? `${hour % 12 || 12}${minutes} ${hour < 12 ? 'am' : 'pm'}` : `${hour}${minutes || ':00'}`);
+  const from = min === null ? null : Number(min);
+  if (max === null) return en ? ` from ${say(from ?? 0)} on` : ` desde las ${say(from ?? 0)}`;
+  if (from === null) return en ? ` before ${say(Number(max) + 1)}` : ` antes de las ${say(Number(max) + 1)}`;
+  return en ? ` from ${say(from)} to ${say(Number(max), ':59')}` : ` de ${say(from)} a ${say(Number(max), ':59')}`;
+}
 
 /** " of Latte by Card": every filter that is on, because a number without its filters is another number. */
 export function sayFilters(filters: readonly Filter[], lookup: Lookup, language: Language, topic: Topic | null = null): string {
   const en = language === 'en';
-  return filters.map((filter) => {
+  // "$38 of Latte on Mondays before 12 pm": what it is goes first, and when goes last.
+  const place = (filter: Filter): number => (filter.op === 'weekday' ? 1 : lookup.role(filter.column) === 'hour' ? 2 : 0);
+  return [...filters].sort((a, b) => place(a) - place(b)).map((filter) => {
     const role = lookup.role(filter.column);
     const column = lookup.column(filter.column);
     const name = lookup.name(filter.column).toLowerCase();
@@ -158,21 +207,26 @@ export function sayFilters(filters: readonly Filter[], lookup: Lookup, language:
     };
     // One sells to a customer, and gets paid by one.
     const toThem = topic === 'sold' || topic === 'invoiced' || topic === 'units';
-    const join = role === 'customer' && toThem ? (en ? 'to' : 'a') : role === 'customer' && topic === 'received' ? (en ? 'from' : 'de') : JOINS[language][role];
+    const spending = topic === 'spent' || topic === 'cost' || topic === 'margin' || topic === 'profit';
+    const join = spending && THING.has(role) ? (en ? 'on' : 'en') : role === 'customer' && toThem ? (en ? 'to' : 'a') : role === 'customer' && topic === 'received' ? (en ? 'from' : 'de') : JOINS[language][role];
     switch (filter.op) {
       case 'equals':
       case 'one_of': {
         const names = list(filter.op === 'equals' ? [value(filter.value)] : filter.values.map(value), language);
+        if (filter.not && role === 'status') return en ? ` not marked ${names}` : ` sin marcar como ${names}`;
         if (filter.not) return en ? ` without ${names}` : ` sin ${names}`;
         if (role === 'status') return en ? ` marked ${names}` : ` con estado ${names}`;
         return join ? ` ${join} ${names}` : ` ${en ? 'with' : 'con'} ${name} ${names}`;
       }
       case 'contains': return `${filter.not ? (en ? ' without' : ' sin') : (en ? ' with' : ' con')} “${filter.text}” ${en ? 'in' : 'en'} ${name}`;
       case 'between': {
+        // Whole hours: until 11 is until 11:59.
+        if (role === 'hour' && !filter.not) return sayHours(filter.min, filter.max, language);
         const [min, max] = [filter.min, filter.max].map((end) => (end === null ? null : value(end)));
         const range = min && max ? (en ? `between ${min} and ${max}` : `entre ${min} y ${max}`) : min ? (en ? `of ${min} or more` : `de ${min} o más`) : (en ? `of ${String(max)} or less` : `de ${String(max)} o menos`);
         return ` ${en ? 'with' : 'con'} ${name} ${filter.not ? (en ? 'not ' : 'no ') : ''}${range}`;
       }
+      case 'weekday': return sayDays(filter.days, filter.not, language);
       case 'empty': return filter.not ? ` ${en ? 'with' : 'con'} ${name}` : ` ${en ? 'without' : 'sin'} ${name}`;
     }
   }).join('');

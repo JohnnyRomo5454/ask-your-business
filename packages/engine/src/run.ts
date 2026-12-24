@@ -1,4 +1,4 @@
-import { partsOf, tableOf, type Block, type Cell, type ColumnRef, type Filter, type FilterValue, type Group, type GroupBy, type GroupKey, type LeftOut, type Measure, type Plan, type Result, type RowSet, type SimpleMeasure, type Unit, type Value } from '@ayb/contracts';
+import { dateFor, partsOf, tableOf, type Block, type Cell, type ColumnRef, type Filter, type FilterValue, type Group, type GroupBy, type GroupKey, type LeftOut, type Measure, type Plan, type Result, type RowSet, type SimpleMeasure, type Unit, type Value } from '@ayb/contracts';
 import { addPeriods, compare, decimalToString, divide, fraction, parseDecimal, parseIso, pow10, startOf, subtract, toIso, weekday, ZERO, type Day, type Fraction, type WeekStart } from '@ayb/exact';
 import { baseOf, unitOf } from './check.ts';
 import type { Path, Source } from './source.ts';
@@ -58,9 +58,13 @@ interface Tally {
 const newPair = (): { now: Sum; before: Sum } => ({ now: new Sum(), before: new Sum() });
 
 /** Turns the row of a table into the key of its group. Null when it has no date, and then it belongs to none. */
-interface Grouper {
-  readonly column: ColumnRef;
+interface Grouper extends Reader {
   readonly keys: GroupKey[];
+  /** For the rows of the table that brings its own date. */
+  readonly second?: Reader | undefined;
+}
+interface Reader {
+  readonly column: ColumnRef;
   /** The position in `keys` for a row of the table of the group; the second one is for the period before. */
   readonly now: (row: number) => number | null;
   readonly before: (row: number) => number | null;
@@ -88,7 +92,8 @@ export class Calculation {
     const plan = this.#plan;
     const parts = partsOf(plan.measure);
     const groupers = plan.groupBy.map((group) => this.#grouper(group, parts));
-    const tallies = parts.map((part) => this.#tally(part, groupers));
+    // The whole of a share is everything that happened in the same time.
+    const tallies = parts.map((part, i) => this.#tally(part, groupers, plan.measure.op === 'share' && i === 1 ? [] : plan.filters));
     const blocks = this.#currencies(parts, tallies).map((currency) => this.#block(currency, parts, tallies, groupers));
     const span = (range: { from: Day; to: Day } | null | undefined): Result['span'] => (range ? { from: toIso(range.from), to: toIso(range.to) } : null);
     return {
@@ -110,15 +115,18 @@ export class Calculation {
   // ---- one simple measure
 
   /** Goes once through the rows of a measure and puts each one where it belongs. */
-  #tally(part: SimpleMeasure, groupers: readonly Grouper[]): Map<string | null, Tally> {
-    const { filters, time } = this.#plan;
+  #tally(part: SimpleMeasure, groupers: readonly Grouper[], filters: readonly Filter[]): Map<string | null, Tally> {
     const base = baseOf(part);
+    const time = this.#plan.time && { column: dateFor(this.#plan.time, base) };
     const table = this.#source.table(base);
     const found = new Map<string | null, Tally>();
     if (!table) return found;
     const through = (ref: ColumnRef): Path => this.#source.path(base, tableOf(ref)) ?? null;
     const tests = filters.map((filter) => ({ column: filter.column, path: through(filter.column), test: this.#test(filter) }));
-    const groups = groupers.map((grouper) => ({ ...grouper, path: through(grouper.column) }));
+    const groups = groupers.map(({ keys, second, ...first }) => {
+      const reader = second && tableOf(second.column) === base ? second : first;
+      return { ...reader, keys, path: through(reader.column) };
+    });
     const dates = time && { cells: this.#source.column(time.column)?.cells ?? [], path: through(time.column) };
     const [now, before] = [this.#now, this.#spans?.before ?? null];
     const column = part.op === 'count' ? undefined : this.#source.column(part.column);
@@ -220,6 +228,7 @@ export class Calculation {
             return (min === null || compare(value, min) >= 0) && (max === null || compare(value, max) <= 0);
           };
         }
+        case 'weekday': return (cell) => filter.days.includes(weekday(cell as Day));
         case 'empty': return (cell) => cell === null;
       }
     })();
@@ -259,13 +268,14 @@ export class Calculation {
       };
       return { column: group.column, keys, now: at, before: at };
     }
-    return this.#periods(group.column, group.period, cells, parts);
+    return this.#periods(group, cells, parts);
   }
 
   /** Every period from the first to the last, also the ones where nothing happened. */
-  #periods(ref: ColumnRef, period: 'day' | 'week' | 'month' | 'quarter' | 'year', cells: readonly (Day | null)[], parts: readonly SimpleMeasure[]): Grouper {
+  #periods(group: Extract<GroupBy, { by: 'period' }>, cells: readonly (Day | null)[], parts: readonly SimpleMeasure[]): Grouper {
+    const { column: ref, period } = group;
     const range = this.#plan.time?.column === ref ? this.#now : null;
-    const seen = this.#daysInUse(ref, parts);
+    const seen = this.#daysInUse(group, parts);
     // The weeks of this year that have not come yet are not weeks without sales.
     const last = range && range.from <= this.#today ? Math.max(this.#today, seen?.to ?? this.#today) : Infinity;
     const shown = range ? { from: range.from, to: Math.min(range.to, last) } : seen;
@@ -274,15 +284,18 @@ export class Calculation {
     const position = new Map(starts.map((start, index) => [start, index]));
     const keys = starts.map((start): GroupKey => ({ kind: 'period', period, from: toIso(start), to: toIso(addPeriods(start, period, 1) - 1) }));
     const cache = new Map<Day, number | null>();
-    const now = (row: number): number | null => {
-      const day = row < 0 ? null : (cells[row] ?? null);
+    const now = (day: Day | null): number | null => {
       if (day === null) return null;
       let at = cache.get(day);
       if (at === undefined) cache.set(day, (at = position.get(startOf(day, period, this.#weekStart)) ?? null));
       return at;
     };
+    const reading = (earlier: (day: Day | null) => number | null): Grouper => {
+      const reader = (column: ColumnRef, days: readonly (Day | null)[]): Reader => ({ column, now: (row) => now(row < 0 ? null : (days[row] ?? null)), before: (row) => earlier(row < 0 ? null : (days[row] ?? null)) });
+      return { ...reader(ref, cells), keys, second: group.second ? reader(group.second, (this.#source.column(group.second)?.cells ?? []) as readonly (Day | null)[]) : undefined };
+    };
     const { before } = this.#spans ?? {};
-    if (!before || !range) return { column: ref, keys, now, before: now };
+    if (!before || !range) return reading(now);
 
     // The first month of this year goes with the first month of the last one, and so on.
     const old = periodStarts(before, period, this.#weekStart, MOST_GROUPS) ?? [];
@@ -290,26 +303,25 @@ export class Calculation {
     const whole = period === 'day' || (starting(range.from) && starting(before.from) && Math.abs(old.length - starts.length) <= (this.#spans?.soFar ? 1 : 0));
     if (!whole) throw new UnevenPeriods(ref);
     const earlier = new Map(old.map((start, index) => [start, index]));
-    return {
-      column: ref, keys, now,
-      before: (row) => {
-        const day = row < 0 ? null : (cells[row] ?? null);
-        if (day === null) return null;
-        // 29, 30 and 31 January have no partner in February: they go with the last one.
-        const at = earlier.get(startOf(day, period, this.#weekStart)) ?? 0;
-        return Math.min(at, Math.max(0, starts.length - 1));
-      },
-    };
+    return reading((day) => {
+      if (day === null) return null;
+      // 29, 30 and 31 January have no partner in February: they go with the last one.
+      const at = earlier.get(startOf(day, period, this.#weekStart)) ?? 0;
+      return Math.min(at, Math.max(0, starts.length - 1));
+    });
   }
 
   /** First and last day of the rows that pass the filters. */
-  #daysInUse(ref: ColumnRef, parts: readonly SimpleMeasure[]): { from: Day; to: Day } | null {
+  #daysInUse(group: Extract<GroupBy, { by: 'period' }>, parts: readonly SimpleMeasure[]): { from: Day; to: Day } | null {
     let [from, to] = [Infinity, -Infinity];
-    const cells = this.#source.column(ref)?.cells ?? [];
     for (const base of new Set(parts.map(baseOf))) {
+      const ref = dateFor(group, base);
+      const cells = this.#source.column(ref)?.cells ?? [];
       const path = this.#source.path(base, tableOf(ref));
-      const tests = this.#plan.filters.map((filter) => ({ path: this.#source.path(base, tableOf(filter.column)), test: this.#test(filter) }));
-      const { time } = this.#plan;
+      // The whole of a share goes from its own first day to its own last one.
+      const filters = this.#plan.measure.op === 'share' ? [] : this.#plan.filters;
+      const tests = filters.map((filter) => ({ path: this.#source.path(base, tableOf(filter.column)), test: this.#test(filter) }));
+      const time = this.#plan.time && { column: dateFor(this.#plan.time, base) };
       const timePath = time ? this.#source.path(base, tableOf(time.column)) : null;
       const timeCells = time ? this.#source.column(time.column)?.cells : null;
       const now = this.#now;
@@ -391,8 +403,9 @@ export class Calculation {
     const keys = new Set(tallies.flatMap((tally) => [...(tally?.groups.keys() ?? [])]));
     const all = (i: number): number[] => {
       const { by } = this.#plan.groupBy[i] ?? { by: 'column' };
-      if (by !== 'column') return groupers[i]?.keys.map((_, position) => position) ?? [];
-      return [...new Set([...keys].map((key) => (i === 0 ? Math.floor(key / width) : key % width)))];
+      const used = new Set([...keys].map((key) => (i === 0 ? Math.floor(key / width) : key % width)));
+      if (by !== 'column') return groupers[i]?.keys.flatMap((key, position) => (!used.has(position) && this.#never(key, groupers[i]?.column ?? '') ? [] : [position])) ?? [];
+      return [...used];
     };
     if (this.#plan.groupBy.every((group) => group.by === 'column')) return [...keys];
     const [first, second] = [all(0), groupers.length > 1 ? all(1) : null];
@@ -400,11 +413,17 @@ export class Calculation {
     return first.flatMap((a) => (second ? second.map((b) => a * width + b) : [a]));
   }
 
+  /** "Sales by day, on Saturdays" has no Mondays without sales: they were not asked about. */
+  #never(key: GroupKey, column: ColumnRef): boolean {
+    const day = key.kind === 'weekday' ? key.day : key.kind === 'period' && key.period === 'day' ? weekday(parseIso(key.from) ?? 0) : null;
+    return day !== null && this.#plan.measure.op !== 'share' && this.#plan.filters.some((filter) => filter.op === 'weekday' && filter.column === column && filter.days.includes(day) === filter.not);
+  }
+
   /** Due dates go past today. If rows after today were counted, saying "up to today" would be false. */
   #stillOpen(): boolean {
     const { time, compare } = this.#plan;
     const now = this.#spans?.now;
-    return !time || !now || compare !== null || !this.#goesPast(time.column, now.to);
+    return !time || !now || compare !== null || ![time.column, time.second].some((ref) => ref && this.#goesPast(ref, now.to));
   }
   /** Whether a date column has something between today and a later day. */
   #goesPast(column: ColumnRef, to: Day): boolean {
@@ -451,6 +470,11 @@ export class Calculation {
     const simple = parts.map((part, i) => ({ value: this.#simple(part, sums[i]), rows: rowsOf(baseOf(part), sums[i]) }));
     const [first] = simple;
     if (parts.length === 1 && first) return { ...first, parts: [] };
+    if (this.#plan.measure.op === 'share') {
+      // The rows to look at are the ones of the part. The whole is everything.
+      const [part, whole] = simple;
+      return { value: part?.value && whole?.value ? divide(part.value, whole.value) : null, rows: part?.rows ?? [], parts: simple };
+    }
     let next = 0;
     const evaluate = (measure: Measure): Fraction | null => {
       if (measure.op === 'difference' || measure.op === 'ratio') {
@@ -489,6 +513,7 @@ export class Calculation {
       return { ...a, scale: Math.max(a.scale, b.scale) };
     };
     if (measure.op === 'difference') return difference(measure.left, measure.right);
+    if (measure.op === 'share') return { kind: 'percent', currency: null, scale: 3 };
     if (measure.op !== 'ratio') return own(measure);
     const top = measure.top.op === 'difference' ? difference(measure.top.left, measure.top.right) : own(measure.top);
     const bottom = own(measure.bottom);

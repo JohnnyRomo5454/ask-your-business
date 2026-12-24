@@ -24,6 +24,7 @@ const short = (ref: string): string => ALIASES[ref] ?? ref;
 function measure(one: Measure): string {
   switch (one.op) {
     case 'count': return `count ${short(one.table)}`;
+    case 'share': return `share ${measure(one.of)}`;
     case 'difference': return `(${measure(one.left)} - ${measure(one.right)})`;
     case 'ratio': return `${measure(one.top)} / ${measure(one.bottom)}`;
     default: return `${one.op} ${short(one.column)}`;
@@ -36,11 +37,12 @@ function filter(one: Filter): string {
     case 'one_of': return `${not}${short(one.column)}=${[...one.values].map(String).sort().join('|')}`;
     case 'contains': return `${not}${short(one.column)}~${one.text}`;
     case 'between': return `${not}${short(one.column)} ${one.min ?? ''}..${one.max ?? ''}`;
+    case 'weekday': return `${not}${short(one.column)} on ${[...one.days].sort().join('')}`;
     case 'empty': return `${not}${short(one.column)} empty`;
   }
 }
 function group(one: GroupBy): string {
-  return `${short(one.column)}${one.by === 'period' ? `:${one.period}` : one.by === 'weekday' ? ':weekday' : ''}`;
+  return `${short(one.column)}${one.by === 'period' && one.second ? `+${short(one.second)}` : ''}${one.by === 'period' ? `:${one.period}` : one.by === 'weekday' ? ':weekday' : ''}`;
 }
 
 /** A plan in one line, to compare it at a glance. What the engine does anyway is not written. */
@@ -48,7 +50,7 @@ export function brief(plan: Plan): string {
   const [first] = plan.groupBy;
   const usual = first?.by === 'column' ? 'value desc' : 'group asc';
   const sort = plan.sort ? `${plan.sort.by} ${plan.sort.direction}` : usual;
-  const time = plan.time && `time ${short(plan.time.column)} ${plan.time.range.kind === 'relative' ? `${plan.time.range.unit} ${plan.time.range.from}..${plan.time.range.to}` : `${plan.time.range.from}..${plan.time.range.to}`}`;
+  const time = plan.time && `time ${short(plan.time.column)}${plan.time.second ? `+${short(plan.time.second)}` : ''} ${plan.time.range.kind === 'relative' ? `${plan.time.range.unit} ${plan.time.range.from}..${plan.time.range.to}` : `${plan.time.range.from}..${plan.time.range.to}`}`;
   return [
     measure(plan.measure),
     plan.groupBy.length > 0 && `by ${plan.groupBy.map(group).join(', ')}`,
