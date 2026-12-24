@@ -13,7 +13,7 @@ Upload a spreadsheet, ask a question in plain words, and see the answer with the
 | Questions in English and Spanish | Done |
 | Charts and weekly report | Done |
 | AI model, tested with hand-written replies | Done |
-| Demo | Next |
+| Demo | Done |
 
 How it is built: [architecture](docs/architecture.md), [decisions](docs/decisions.md), [reading files](docs/reading.md), [calculating](docs/calculation.md), [understanding questions](docs/evals.md), [writing answers](docs/answers.md), [a real model](docs/ai.md), [the three businesses](docs/samples.md) and [design](docs/design.md).
 

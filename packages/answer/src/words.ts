@@ -91,7 +91,7 @@ export function sayKey(key: GroupKey, role: Role, language: Language, size: 'lon
       const name = MONTHS[language][month - 1] ?? '';
       if (key.period === 'year') return String(year);
       if (key.period === 'quarter') return language === 'en' ? `Q${(month + 2) / 3} ${year}` : `T${(month + 2) / 3} ${year}`;
-      if (key.period === 'month') return size === 'short' ? `${name.slice(0, 3)} ${String(year).slice(2)}` : language === 'en' ? `${name} ${year}` : `${name} de ${year}`;
+      if (key.period === 'month') return size === 'short' ? `${name.slice(0, 3)} ${year}` : language === 'en' ? `${name} ${year}` : `${name} de ${year}`;
       if (key.period === 'day') return size === 'short' ? (language === 'en' ? `${name.slice(0, 3)} ${day}` : `${day} ${name.slice(0, 3)}`) : sayDay(from, language);
       if (size === 'short') return language === 'en' ? `${name.slice(0, 3)} ${day}` : `${day} ${name.slice(0, 3)}`;
       return language === 'en' ? `the week of ${saySpan(from, to, language)}` : `la semana ${saySpan(from, to, language)}`;

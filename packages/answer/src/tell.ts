@@ -3,9 +3,10 @@ import { parseIso } from '@ayb/exact';
 import { sayDay } from './format.ts';
 import { both, type Both, type Lookup } from './words.ts';
 
-/** "rows 4, 7 and 12", or how many when they are too many to read. */
-export function sayRows(rows: readonly number[], language: Language): string {
+/** "rows 4, 7 and 12", or how many when they are too many to read. After "en", Spanish needs the article. */
+export function sayRows(rows: readonly number[], language: Language, article = false): string {
   const en = language === 'en';
+  if (article && !en && rows.length <= 4) return `${rows.length === 1 ? 'la' : 'las'} ${sayRows(rows, language)}`;
   if (rows.length === 1) return `${en ? 'row' : 'fila'} ${rows[0]}`;
   if (rows.length <= 4) return `${en ? 'rows' : 'filas'} ${rows.slice(0, -1).join(', ')} ${en ? 'and' : 'y'} ${rows.at(-1)}`;
   return `${rows.length} ${en ? 'rows' : 'filas'}`;
@@ -14,6 +15,8 @@ export function sayRows(rows: readonly number[], language: Language): string {
 /** What was found in the file and what was done, in one sentence. */
 export function sayIssue(issue: Issue, columnName: string | null, language: Language): string {
   const rows = sayRows(issue.rows, language);
+  const the = sayRows(issue.rows, language, true);
+  const one = issue.rows.length === 1;
   const column = columnName ? both(`“${columnName}”: `, `«${columnName}»: `) : both('', '');
   const first = issue.found[0] ?? '';
   const quoted = both(issue.found.slice(0, 2).map((one) => `“${one}”`).join(', '), issue.found.slice(0, 2).map((one) => `«${one}»`).join(', '));
@@ -21,9 +24,9 @@ export function sayIssue(issue: Issue, columnName: string | null, language: Lang
   const order = (en: boolean): string => (became === 'dmy' ? (en ? 'day first' : 'primero el día') : en ? 'month first' : 'primero el mes');
   const texts: Record<Issue['code'], () => Both> = {
     text_above_skipped: () => both(`The titles above the table (${rows}) are not data.`, `Los títulos de arriba (${rows}) no son datos.`),
-    note_skipped: () => both(`A note in ${rows} is not data.`, `Una nota en ${rows} no es un dato.`),
-    total_skipped: () => both(`Totals in ${rows} were left out, so that nothing counts twice.`, `Los totales en ${rows} quedaron fuera, para no contar dos veces.`),
-    repeated_header_skipped: () => both(`The header is repeated in ${rows}. Left out.`, `El encabezado se repite en ${rows}. Quedó fuera.`),
+    note_skipped: () => both(`A note in ${rows} is not data.`, `Una nota en ${the} no es un dato.`),
+    total_skipped: () => both(`${one ? 'A total' : 'Totals'} in ${rows} left out, so that nothing counts twice.`, `${one ? 'Un total' : 'Los totales'} en ${the} ${one ? 'quedó' : 'quedaron'} fuera, para no contar dos veces.`),
+    repeated_header_skipped: () => both(`The header is repeated in ${rows}. Left out.`, `El encabezado se repite en ${the}. Quedó fuera.`),
     sheet_empty: () => both(`The sheet “${issue.sheet}” is empty.`, `La hoja «${issue.sheet}» está vacía.`),
     several_tables_in_sheet: () => both(`The sheet “${issue.sheet}” has several tables, one below the other.`, `La hoja «${issue.sheet}» tiene varias tablas, una debajo de otra.`),
     header_missing: () => (became ? both(`A column without a name is called “${became}”.`, `Una columna sin nombre se llama «${became}».`) : both('The table has no header, so the columns are called A, B, C.', 'La tabla no tiene encabezado, así que las columnas se llaman A, B, C.')),
@@ -32,22 +35,22 @@ export function sayIssue(issue: Issue, columnName: string | null, language: Lang
     hidden_rows_included: () => both(`Hidden ${rows}: they count too.`, `Ocultas, ${rows}: también cuentan.`),
     hidden_columns_included: () => both(`Hidden columns (${issue.found.join(', ')}) are included.`, `Las columnas ocultas (${issue.found.join(', ')}) están incluidas.`),
     hidden_sheet_included: () => both(`The hidden sheet “${issue.sheet}” is included.`, `La hoja oculta «${issue.sheet}» está incluida.`),
-    merged_cells: () => (issue.action === 'changed' ? both(`Merged cells: the name was repeated in ${rows}.`, `Celdas combinadas: el nombre se repitió en ${rows}.`) : both(`Merged amounts count only once (${rows}).`, `Los montos combinados cuentan una sola vez (${rows}).`)),
+    merged_cells: () => (issue.action === 'changed' ? both(`Merged cells: the name was repeated in ${rows}.`, `Celdas combinadas: el nombre se repitió en ${the}.`) : both(`Merged amounts count only once (${rows}).`, `Los montos combinados cuentan una sola vez (${rows}).`)),
     encoding_assumed: () => both('An old way of saving letters. The accents were repaired.', 'Las letras venían en un formato antiguo. Se repararon los acentos.'),
-    spaces_removed: () => both(`${column.en}extra spaces removed in ${rows}.`, `${column.es}se quitaron espacios de más en ${rows}.`),
-    value_not_read: () => both(`${column.en}${quoted.en} in ${rows} is not a value. It does not count.`, `${column.es}${quoted.es} en ${rows} no es un valor. No cuenta.`),
-    error_cell: () => both(`${column.en}an Excel error (${first}) in ${rows}. It does not count.`, `${column.es}un error de Excel (${first}) en ${rows}. No cuenta.`),
-    formula_without_value: () => both(`${column.en}a formula without its result in ${rows}. Open the file in Excel and save it again.`, `${column.es}una fórmula sin resultado en ${rows}. Abre el archivo en Excel y guárdalo otra vez.`),
+    spaces_removed: () => both(`${column.en}extra spaces removed in ${rows}.`, `${column.es}se quitaron espacios de más en ${the}.`),
+    value_not_read: () => both(`${column.en}${quoted.en} in ${rows} is not a value. It does not count.`, `${column.es}${quoted.es} en ${the} no es un valor. No cuenta.`),
+    error_cell: () => both(`${column.en}an Excel error (${first}) in ${rows}. It does not count.`, `${column.es}un error de Excel (${first}) en ${the}. No cuenta.`),
+    formula_without_value: () => both(`${column.en}a formula without its result in ${rows}. Open the file in Excel and save it again.`, `${column.es}una fórmula sin resultado en ${the}. Abre el archivo en Excel y guárdalo otra vez.`),
     number_style_used: () => both(`${column.en}“${first}” is read with ${became === 'comma' ? 'comma' : 'point'} decimals.`, `${column.es}«${first}» se lee con ${became === 'comma' ? 'coma' : 'punto'} decimal.`),
     number_style_unclear: () => both(`${column.en}what is “${first}”?`, `${column.es}¿cuánto es «${first}»?`),
     dash_is_zero: () => both(`${column.en}“${first}” is zero (${rows}).`, `${column.es}«${first}» es cero (${rows}).`),
     two_digit_year: () => both(`${column.en}short years, such as “${first}”, are completed.`, `${column.es}los años cortos, como «${first}», se completaron.`),
     currencies_mixed: () => both(`${column.en}there are several currencies (${became}). They are not added up together.`, `${column.es}hay varias monedas (${became}). No se suman entre sí.`),
-    currency_partly_missing: () => both(`${column.en}no currency in ${rows}. Read as ${became}, like the rest.`, `${column.es}sin moneda en ${rows}. Se lee como ${became}, igual que el resto.`),
+    currency_partly_missing: () => both(`${column.en}no currency in ${rows}. Read as ${became}, like the rest.`, `${column.es}sin moneda en ${the}. Se lee como ${became}, igual que el resto.`),
     currency_from_column: () => both(`The currency (${became}) comes from the column “${first}”.`, `La moneda (${became}) sale de la columna «${first}».`),
     date_order_used: () => both(`${column.en}dates such as “${first}” are read ${order(true)}, because the same column proves it.`, `${column.es}fechas como «${first}» se leen ${order(false)}, porque la misma columna lo demuestra.`),
     date_order_unclear: () => both(`${column.en}which day is “${first}”?`, `${column.es}¿qué día es «${first}»?`),
-    dates_maybe_swapped: () => both(`${column.en}Excel may have swapped day and month in ${rows}. Check them.`, `${column.es}puede que Excel haya cambiado el día por el mes en ${rows}. Revísalas.`),
+    dates_maybe_swapped: () => both(`${column.en}Excel may have swapped day and month in ${rows}. Check them.`, `${column.es}puede que Excel haya cambiado el día por el mes en ${the}. Revísalas.`),
     date_not_possible: () => both(`${column.en}${quoted.en} does not exist in the calendar (${rows}). It does not count.`, `${column.es}${quoted.es} no existe en el calendario (${rows}). No cuenta.`),
     time_of_day_kept: () => both(`${column.en}it also has the time. The day is used, and the time is kept.`, `${column.es}también trae la hora. Se usa el día, y la hora se guarda.`),
     duplicate_rows: () => both(`Repeated: ${rows}, equal to another one. They count, because they may be real.`, `Repetido: ${rows}, igual a otra. Cuentan, porque pueden ser reales.`),

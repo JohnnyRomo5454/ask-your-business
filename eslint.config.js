@@ -31,6 +31,6 @@ export default tseslint.config(
     languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
     rules: { '@typescript-eslint/no-floating-promises': 'error', '@typescript-eslint/no-misused-promises': 'error' },
   },
-  { files: ['tools/**', '**/test/**', 'apps/server/**'], rules: { 'no-console': 'off' } },
+  { files: ['tools/**', '**/test/**', '**/e2e/**', 'apps/server/**'], rules: { 'no-console': 'off' } },
   ...boundaryRules(),
 );

@@ -201,7 +201,8 @@ export class Interpreter {
         });
       }
       if (yearBefore) return { time: range, compare: 'year_before', timeRole };
-      if (periodBefore) return { time: range, compare: 'previous_period', timeRole };
+      // "this week against the last", "esta semana comparada con la pasada": the one before, without saying its unit again.
+      if (periodBefore || (compared && line.take('last'))) return { time: range, compare: 'previous_period', timeRole };
       // "compared to last month" is this month against it.
       if (compared && range.kind === 'relative' && range.from === -1 && range.to === -1) return { time: { ...range, from: 0, to: 0 }, compare: 'previous_period', timeRole };
       return { time: range, compare: null, timeRole };

@@ -41,3 +41,13 @@ Amounts are integers in the smallest unit found in the column, with their scale.
 ## Where a number comes from
 
 A `Result` has cells, and each cell the ids of its rows (`sheet` and original row number, as Excel shows it). The screen can always go from a bar to its rows, and back.
+
+## The page
+
+`apps/web` has three parts that know little of each other:
+
+- `brain.ts` opens files, answers and finds rows. It has no screen. It runs in a worker, in the build and in the tests.
+- `desk.ts` is everything that can happen on the page, without the page. What the person did last always wins, and the file on the screen is always the one that the worker has, whatever order the replies arrive in.
+- The screen (`app.tsx`, `sheet.tsx`, `chart.tsx`, `flight.ts`) draws the desk and formats nothing.
+
+The page carries a content policy with `connect-src 'none'`: the browser itself refuses to send anything. A test watches every request and fails on the first one that leaves the folder.
