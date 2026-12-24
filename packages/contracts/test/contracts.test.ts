@@ -124,7 +124,7 @@ describe('Result', () => {
   const result = {
     plan: Plan.parse({ version: 1, measure: { op: 'sum', column: 'sales.total' } }),
     today: '2026-03-31',
-    blocks: [{ unit: { kind: 'money', currency: 'USD', scale: 2 }, total: value, before: null, groups: [{ keys: [{ kind: 'empty' }], now: value, before: null, incomplete: false }], groupCount: 1 }],
+    blocks: [{ currency: 'USD', unit: { kind: 'money', currency: 'USD', scale: 2 }, total: value, before: null, groups: [{ keys: [{ kind: 'empty' }], now: value, before: null, incomplete: false }], groupCount: 1 }],
     span: null, soFar: null, spanBefore: null,
     leftOut: [{ why: 'no_date', column: 'sales.date', rows: rows[0] }],
   };

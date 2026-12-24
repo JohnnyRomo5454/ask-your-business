@@ -9,12 +9,12 @@ Upload a spreadsheet, ask a question in plain words, and see the answer with the
 | Shared contracts and exact numbers | Done |
 | Reading Excel and CSV | Done |
 | Understanding the columns | Done |
-| Calculation, with the rows behind each number | Next |
-| Questions in English and Spanish | Planned |
+| Calculation, with the rows behind each number | Done |
+| Questions in English and Spanish | Next |
 | Charts and weekly report | Planned |
 | AI model | Planned |
 | Demo | Planned |
 
-How it is built: [architecture](docs/architecture.md), [decisions](docs/decisions.md) and [design](docs/design.md).
+How it is built: [architecture](docs/architecture.md), [decisions](docs/decisions.md), [reading files](docs/reading.md), [calculating](docs/calculation.md), [the three businesses](docs/samples.md) and [design](docs/design.md).
 
 © 2026 Johnny Romo. All rights reserved.

@@ -42,6 +42,8 @@ export const Group = z.strictObject({
 export type Group = z.infer<typeof Group>;
 
 export const Block = z.strictObject({
+  /** The money it is about, also when the answer is a margin and has no currency. */
+  currency: Currency.nullable(),
   unit: Unit,
   total: Value,
   before: Value.nullable(),
