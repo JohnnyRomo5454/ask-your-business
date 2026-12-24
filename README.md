@@ -6,8 +6,8 @@ Upload a spreadsheet, ask a question in plain words, and see the answer with the
 
 | Part | State |
 |---|---|
-| Shared contracts and exact numbers | Next |
-| Reading Excel and CSV | Planned |
+| Shared contracts and exact numbers | Done |
+| Reading Excel and CSV | Next |
 | Understanding the columns | Planned |
 | Calculation, with the rows behind each number | Planned |
 | Questions in English and Spanish | Planned |

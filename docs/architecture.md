@@ -7,24 +7,27 @@ file ─▶ table ─▶ meaning ─▶ (question ─▶ ask ─▶ plan) ─▶
 
 | Package | What it does | What it never does |
 |---|---|---|
-| `contracts` | Zod schemas and types shared by all: `Dataset`, `Meaning`, `Plan`, `Result`, `Answer`, `Issue` | Contain logic |
+| `exact` | Exact decimals and fractions, the only rounding, and calendar days without time zone | Know what a spreadsheet is |
+| `contracts` | Zod schemas and types shared by all: `Dataset`, `Meaning`, `Plan`, `Result`, `Answer`, `Issue` | Calculate or decide |
 | `table` | Bytes of a CSV or XLSX become typed tables, with a list of every repair and doubt | Drop or change a cell without an `Issue` |
 | `meaning` | Says what each column is (date, amount, customer, product, status…) and how tables join | Decide on a doubt: it returns candidates |
 | `engine` | Runs a `Plan` over tables. Every value carries the ids of its rows | Read a question |
 | `ask` | Turns a question into a `Plan`, a question back, or "I cannot answer that" | See rows, or calculate |
 | `answer` | Chooses the chart, writes the sentence and the weekly report, from a `Result` | Contain a number that is not in the `Result` |
+| `samples` | Three invented businesses, always the same, made from a fixed seed | Use a real name, brand or address |
+| `writer` | Cells become the bytes of a CSV or XLSX, for samples and tests | Read a file |
 | `apps/web` | The screen. Everything runs in the browser, with the heavy work in a worker | Send the file anywhere |
 
-`contracts` ← every package ← `apps/web`. Packages of the same level only meet through `contracts`. The linter enforces it.
+`exact` and `contracts` ← every package ← `apps/web`. Packages of the same level only meet through `contracts`. The linter enforces it (`tools/boundaries.js`), and a test breaks the rule on purpose.
 
 ## The plan
 
 The only thing that crosses from language to numbers. A closed and versioned JSON:
 
-- `measure`: sum, count, distinct count, average, minimum or maximum of a column, or a ratio of two measures
+- `measure`: sum, count, distinct count, average, minimum or maximum of a column, a difference of two measures, or a ratio
 - `filters`: equals, one of, contains, between, empty, and time ranges
 - `time`: absolute, or relative to a reference day that is always given
-- `groupBy`: up to two columns, or a period (day, week, month, quarter, year)
+- `groupBy`: up to two columns, a period (day, week, month, quarter, year) or the day of the week
 - `compare`: with the previous period, or the same one a year before
 - `sort` and `limit`
 

@@ -10,3 +10,5 @@ To change one, add a new entry that says what it replaces and why.
 | 4 | Everything runs in the browser | Nobody uploads their sales to try a demo | Limited by the memory of the device |
 | 5 | The demo understands questions with rules | Free, private, and the same every time | It knows fewer ways of asking than a model |
 | 6 | Doubts are asked, not solved | `03/04/2026` has two readings, and choosing one in silence changes the month | One more tap |
+| 7 | Exact numbers and days live in their own package, `exact` | `contracts` must not calculate, and everything else needs to | One more package |
+| 8 | A plan can also subtract two measures, and group by day of the week | "How much do I make on each product" and "how much do they still owe me" are the questions an owner asks first | A slightly larger language to test |

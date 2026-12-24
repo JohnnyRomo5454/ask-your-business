@@ -4,7 +4,7 @@
 
 | Cola | Qué construye | Estado |
 |---|---|---|
-| [01](colas/COLA-01.md) | Base del repo y contratos | 🔄 |
+| [01](colas/COLA-01.md) | Base del repo y contratos | ✅ |
 | [02](colas/COLA-02.md) | Leer Excel y CSV desordenados | ⬜ |
 | [03](colas/COLA-03.md) | Entender las columnas, y tres negocios de ejemplo | ⬜ |
 | [04](colas/COLA-04.md) | Motor de cálculo con sus filas | ⬜ |
