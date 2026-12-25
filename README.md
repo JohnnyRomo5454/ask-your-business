@@ -1,6 +1,8 @@
 # Ask Your Business
 
-*[En español](README.es.md)*
+[![check](https://github.com/JohnnyRomo5454/ask-your-business/actions/workflows/check.yml/badge.svg)](https://github.com/JohnnyRomo5454/ask-your-business/actions/workflows/check.yml)
+
+**English** · [Español](README.es.md)
 
 Upload a spreadsheet, ask a question in plain words, and see the answer with the exact rows it came from.
 
@@ -55,23 +57,36 @@ npm run build    # the page to publish, in apps/web/dist
 npm run e2e      # the tour in a real browser (first: npx playwright install chromium)
 ```
 
-## Status
+## Fitting it to a business
 
-| Part | State |
+The calculations are the same for everybody. What changes is the files, the words and, if they want to ask freely, a real AI model.
+
+| | |
 |---|---|
-| Shared contracts and exact numbers | Done |
-| Reading Excel and CSV | Done |
-| Understanding the columns | Done |
-| Calculation, with the rows behind each number | Done |
-| Questions in English and Spanish | Done |
-| Charts and weekly report | Done |
-| AI model, tested with hand-written replies | Done |
-| Demo | Done |
+| One word in a list | A column with another name, another way to say something |
+| Two files | Their name and their colors |
+| A piece of work | A calculation that does not exist, a system instead of a file, a real model with a limit of money |
+| Not included | Saving files and accounts for a team: they need a server with a database |
 
-For your own files: [from a client's spreadsheet to answers they trust](docs/client-guide.md).
+The [client guide](docs/client-guide.md) goes from a client's spreadsheet to answers they trust, and says in which file each thing goes.
 
-How it is built: [architecture](docs/architecture.md), [decisions](docs/decisions.md), [reading files](docs/reading.md), [calculating](docs/calculation.md), [understanding questions](docs/evals.md), [writing answers](docs/answers.md), [a real model](docs/ai.md), [the three businesses](docs/samples.md) and [design](docs/design.md).
+## How it is built
 
-Every company, person and address is invented.
+| Read | To know |
+|---|---|
+| [Architecture](docs/architecture.md) · [Decisions](docs/decisions.md) | The pieces, what each one never does, and why it is built this way |
+| [Reading files](docs/reading.md) | How a real spreadsheet becomes a table, and every repair is told |
+| [Understanding questions](docs/evals.md) | How a question becomes a plan, and how well it does |
+| [Calculating](docs/calculation.md) · [Writing answers](docs/answers.md) | How a number keeps its rows, and how a sentence cannot invent one |
+| [A real model](docs/ai.md) | What it would see, what it would cost, and how to turn it on |
+| [The three businesses](docs/samples.md) · [Design](docs/design.md) | The invented data, and the rules of the screen |
 
-© 2026 Johnny Romo. All rights reserved.
+## Hire me
+
+I build tools like this one for your business, with your files and your words.
+
+**[Contact me](https://johnnyromo5454.github.io/#hire)**
+
+---
+
+© 2026 Johnny Romo. All rights reserved. You can read and run this repository to evaluate my work; any other use needs permission. Every company, person and address in it is invented.

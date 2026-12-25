@@ -1,6 +1,6 @@
 # Pregúntale a tu negocio
 
-*[In English](README.md)*
+[English](README.md) · **Español**
 
 Sube una hoja de cálculo, pregunta con palabras normales y mira la respuesta con las filas exactas de donde salió.
 
@@ -55,10 +55,25 @@ npm run build    # la página para publicar, en apps/web/dist
 npm run e2e      # el recorrido en un navegador (antes: npx playwright install chromium)
 ```
 
-Para tus propios archivos: [del Excel de un cliente a respuestas en las que confía](docs/client-guide.es.md).
+## Ajustarlo a un negocio
 
-La documentación técnica está en inglés, en [`docs`](docs).
+Las cuentas son las mismas para todos. Lo que cambia son los archivos, las palabras y, si quieren preguntar con libertad, un modelo de IA real.
 
-Todas las empresas, personas y direcciones son inventadas.
+| | |
+|---|---|
+| Una palabra en una lista | Una columna con otro nombre, otra forma de decir algo |
+| Dos archivos | Su nombre y sus colores |
+| Un trabajo aparte | Una cuenta que no existe, un sistema en vez de un archivo, un modelo real con un límite de dinero |
+| No incluido | Guardar archivos y cuentas para un equipo: hace falta un servidor con base de datos |
 
-© 2026 Johnny Romo. Todos los derechos reservados.
+La [guía para clientes](docs/client-guide.es.md) va del Excel de un cliente a respuestas en las que confía, y dice en qué archivo va cada cosa. La documentación técnica está en inglés, en [`docs`](docs).
+
+## Contrátame
+
+Construyo herramientas como esta para tu negocio, con tus archivos y tus palabras.
+
+**[Contáctame](https://johnnyromo5454.github.io/#hire-es)**
+
+---
+
+© 2026 Johnny Romo. Todos los derechos reservados. Puedes leer y ejecutar este repositorio para evaluar mi trabajo; cualquier otro uso necesita permiso. Todas las empresas, personas y direcciones son inventadas.
