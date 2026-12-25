@@ -56,7 +56,7 @@ cafe: ¿Cuánto voy a vender mañana? => cannot prediction
 cafe: cuánto vendí a las 8 de la mañana => sum total; where hour=8
 cafe: ¿Qué porcentaje de mis ventas es latte este mes? => share sum total; where product=Latte; time date month 0..0
 cafe: qué porcentaje de las ventas se paga con tarjeta => share sum total; where pay=Tarjeta
-cafe: porcentaje de ventas por categoría => cannot not_supported
+cafe: porcentaje de ventas por categoría => sum total; by category; share
 builder: ganancia de este año => (sum inv.amount - sum exp.amount); time inv.date+exp.date year 0..0
 builder: ganancia por mes => (sum inv.amount - sum exp.amount); by inv.date+exp.date:month
 builder: qué porcentaje de los gastos es materiales => share sum exp.amount; where exp.category=Materiales

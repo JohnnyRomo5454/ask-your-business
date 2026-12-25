@@ -158,24 +158,30 @@ function sayDays(days: readonly number[], not: boolean, language: Language): str
   return `${not ? (en ? ' except' : ' sin contar') : ''} ${en ? 'on' : 'los'} ${list(week.map(name), language)}`;
 }
 
+/** What a percentage is taken from: "what you sold", "the units you sold". */
+export function sayWhole(measure: Measure, lookup: Lookup, language: Language): string {
+  const topic = topicOf(measure, lookup);
+  const row = ROWS[lookup.rowIs(rowsTable(measure))];
+  const name = 'column' in measure ? lookup.name(measure.column) : '';
+  const said: Partial<Record<Topic, readonly [string, string]>> = {
+    sold: ['what you sold', 'lo que vendiste'], invoiced: ['what you invoiced', 'lo que facturaste'], received: ['what you received', 'lo que recibiste'], spent: ['what you spent', 'lo que gastaste'],
+    refunded: ['what you gave back', 'lo que devolviste'], cost: ['your costs', 'tus costos'], units: ['the units you sold', 'las unidades que vendiste'], rows: [`the ${row.many.en}`, `${row.feminine ? 'las' : 'los'} ${row.many.es}`],
+  };
+  return said[topic]?.[language === 'en' ? 0 : 1] ?? name;
+}
+
 /** "Latte was 16.3% of what you sold in October 2026." `scope` is only the time: the filter is the subject. */
 export function sayShare(plan: Plan, value: string, scope: string, lookup: Lookup, language: Language): string {
   if (plan.measure.op !== 'share') return '';
   const topic = topicOf(plan.measure.of, lookup);
-  const rows = ROWS[lookup.rowIs(rowsTable(plan.measure))].many;
-  const name = 'column' in plan.measure.of ? lookup.name(plan.measure.of.column) : '';
-  const said: Partial<Record<Topic, readonly [string, string]>> = {
-    sold: ['what you sold', 'lo que vendiste'], invoiced: ['what you invoiced', 'lo que facturaste'], received: ['what you received', 'lo que recibiste'], spent: ['what you spent', 'lo que gastaste'],
-    refunded: ['what you gave back', 'lo que devolviste'], cost: ['your costs', 'tus costos'], units: ['the units you sold', 'las unidades que vendiste'], rows: [`the ${rows.en}`, `${ROWS[lookup.rowIs(rowsTable(plan.measure))].feminine ? 'las' : 'los'} ${rows.es}`],
-  };
-  const [en, es] = said[topic] ?? [name, name];
+  const whole = sayWhole(plan.measure.of, lookup, language);
   const thing = plan.filters.some((filter) => (filter.op === 'equals' || filter.op === 'one_of') && !filter.not && THING.has(lookup.role(filter.column)));
   const phrase = sayFilters(plan.filters, lookup, language, topic).trim();
   const part = thing ? phrase.replace(/^(?:of|de|on|en|for) /, '') : phrase;
   // An invoice is still unpaid, and a sale already was of something.
   const still = plan.filters.some((filter) => lookup.role(filter.column) === 'status');
   const many = topic === 'units' || topic === 'rows';
-  return language === 'en' ? `${value} of ${en}${scope} ${still ? (many ? 'are' : 'is') : many ? 'were' : 'was'} ${part}.` : `El ${value} de ${es}${scope} ${still ? 'está' : 'fue'} ${part}.`;
+  return language === 'en' ? `${value} of ${whole}${scope} ${still ? (many ? 'are' : 'is') : many ? 'were' : 'was'} ${part}.` : `El ${value} de ${whole}${scope} ${still ? 'está' : 'fue'} ${part}.`;
 }
 
 /** " before 12 pm", " from 12 pm to 5:59 pm". */

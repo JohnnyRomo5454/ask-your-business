@@ -19,4 +19,4 @@ Never a pie. "The best product" draws the others too, because one bar alone says
 
 **The weekly report** has what changed in the last whole week, with the product, supplier or channel where most of the difference is, and what is worth knowing: something that sells a lot and leaves little, who pays late, what comes back, what stopped selling, how much depends on one customer. It says where a change is, and never why it happened: the file does not know.
 
-**Downloads.** The report is one page that runs nothing and prints well. The rows go to a CSV with their original row numbers, and a cell that Excel would run (`=`, `+`, `-`, `@`, `|`, `%`) gets a quote in front.
+**On paper and in Excel.** The report prints alone, without the rest of the page, or is saved as a PDF from the same window. The rows go to a CSV with their original row numbers, and a cell that Excel would run (`=`, `+`, `-`, `@`, `|`, `%`) gets a quote in front.

@@ -75,6 +75,22 @@ describe('what the worker answers', () => {
     }
   });
 
+  it('a doubt points at the rows that it is about', () => {
+    const brain = new Brain();
+    const opened = brain.handle('openSample', { id: 'builder', language: 'en', messy: true });
+    const doubts = opened.ok ? opened.file.doubts : [];
+    expect(doubts.length).toBeGreaterThan(1);
+    for (const { question, shows } of doubts) {
+      const written = /^Is “(.+?)” the same/.exec(question)?.[1] ?? '';
+      const rows = brain.handle('rows', { sheet: shows?.sheet ?? '', places: shows?.rows ?? [] });
+      expect(rows.length, question).toBeGreaterThan(0);
+      expect(rows.some((row) => row.cells[shows?.column ?? -1] === written), question).toBe(true);
+    }
+    // A date that can be read two ways is shown where it is.
+    const dates = brain.handle('openFile', { name: 'dates.csv', bytes: new TextEncoder().encode('Day,Amount\n03/04/2026,$5.00\n05/06/2026,$7.00\n'), language: 'en', day: DAY });
+    expect(dates.ok && dates.file.doubts[0]?.shows).toEqual({ sheet: 'dates', rows: [0, 1], column: 0 });
+  });
+
   it('a damaged file is told in words, and the one before stays open', () => {
     const brain = new Brain();
     openCsv(brain, SALES);
@@ -97,7 +113,6 @@ describe('what the worker answers', () => {
       const report = brain.handle('report', { language });
       report.changes.forEach((item, index) => expect(answered(brain.handle('openReport', { part: 'changes', index, language })).question).toBe(item.sentence));
       report.worth.forEach((item, index) => expect(answered(brain.handle('openReport', { part: 'worth', index, language })).question).toBe(item.sentence));
-      expect(brain.handle('reportPage', { language })).toMatch(/^<!doctype html>/i);
     }
   });
 });

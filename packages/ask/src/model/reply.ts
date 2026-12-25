@@ -66,6 +66,7 @@ export const REPLY_SCHEMA: Schema = {
       compare: oneOf(choice('previous_period', 'year_before'), NULL),
       sort: oneOf(object({ by: choice('value', 'group', 'change'), direction: choice('asc', 'desc') }), NULL),
       limit: oneOf(WHOLE, NULL),
+      shown: oneOf(only('share'), NULL),
     }),
   },
 };

@@ -17,6 +17,7 @@ The plan:
 - measure: count of a table, or sum, average, min, max or count_distinct of a column; difference of two; ratio of two. Profit is the difference between the amount and the cost. A margin is that difference over the amount. What is owed is the difference between invoices and payments.
 - Name columns only with a "ref" you received. Never invent one.
 - A percentage of the total is "share" of a sum or a count: the filters say which part, and at least one is needed.
+- When each group is asked for as a percentage of all of them ("what percentage of sales is each product"), measure the sum or the count, with one groupBy, no compare, and shown: "share". Otherwise shown is null.
 - filters: equals, one_of, contains, between (both ends included, null for an open end), empty, and weekday for some days of the week of a date, from 0 (Sunday) to 6 (Saturday). "not": true turns it around. Write numbers as plain text ("12.50"), dates as "2026-03-31", yes or no as true or false. Copy values exactly as they are in "values" when you have them.
 - time: "relative" counts whole periods from the one with today: last month is month -1..-1, this month 0..0, the last 3 months -2..0. For named months or days use "absolute". Use the main date of the table that is measured, unless the question names another one.
 - groupBy: at most two. compare: previous_period or year_before, only with a time.

@@ -346,7 +346,7 @@ export class Desk {
   /** The doubts go one by one. Without any, an own file tells what it understood, and a business plays a question. */
   #next(all: number): void {
     const left = this.#doubts().length;
-    if (left > 0) this.#set({ pane: { kind: 'doubt', at: Math.max(1, all - left + 1), all: Math.max(all, left) } });
+    if (left > 0) this.#set({ pane: { kind: 'doubt', at: Math.max(1, all - left + 1), all: Math.max(all, left) }, sheet: this.doubt?.shows?.sheet ?? this.state.sheet });
     else if (this.state.business === 'own') this.#set({ pane: { kind: 'ready' } });
     else {
       this.#set({ pane: { kind: 'ready' } });
@@ -406,10 +406,6 @@ export class Desk {
   async openReport(part: 'changes' | 'worth', index: number): Promise<void> {
     const { language } = this.state;
     await this.#wait(() => this.#outside.ask('openReport', { part, index, language }), (answer) => this.#show(answer));
-  }
-
-  reportPage(): Promise<string> {
-    return this.#outside.ask('reportPage', { language: this.state.language });
   }
 
   /** A business changes its file with the language. An own file stays, and only the words change. */

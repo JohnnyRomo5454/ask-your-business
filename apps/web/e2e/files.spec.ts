@@ -23,10 +23,16 @@ test('HTML in the cells is text everywhere: sheet, bars, answer, doubts, rows an
   const csv = await readFile(await (await saving).path(), 'utf8');
   // A spreadsheet that opens it must not run the formula.
   expect(csv).not.toMatch(/(^|,)"?=HYPERLINK/m);
-  await page.getByRole('button', { name: 'Your week' }).click();
-  const report = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Download to print' }).click();
-  expect(await readFile(await (await report).path(), 'utf8')).not.toMatch(/<img|<script/i);
+  await page.getByRole('button', { name: 'What changed this week' }).click();
+  await page.evaluate(() => { window.print = () => { document.body.dataset['printed'] = 'yes'; }; });
+  await page.getByRole('button', { name: 'Print, or save as PDF' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-printed', 'yes');
+  // On paper there is the report, with its title, and nothing else.
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('.printed').first()).toHaveText('What changed this week');
+  await expect(page.locator('header')).toBeHidden();
+  await expect(page.locator('.sheet')).toBeHidden();
+  await page.emulateMedia({ media: 'screen' });
   expect(await page.evaluate(() => (window as unknown as { attacked: number }).attacked)).toBe(0);
   expect(await page.locator('.desk img, .desk script, .desk a').count()).toBe(1);
 });
@@ -71,6 +77,39 @@ test('a huge file does not freeze the page: one over the limit is refused, one o
   await places.evaluate((element) => { element.scrollTop = element.scrollHeight; });
   await expect(page.getByRole('rowheader', { name: '100001' })).toBeVisible();
   expect(await page.locator('.sheet .line').count()).toBeLessThan(90);
+});
+
+test('a messy file: each doubt has its cell in view, a column is found by its name, and what comes next starts at its top', async ({ desk, page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await desk.open();
+  await desk.business('Your file').click();
+  await page.getByRole('button', { name: 'No file at hand? Try a messy one' }).click();
+  await expect(desk.said()).toHaveText('Is “Marlowe dental” the same as “Marlowe Dental LLC”?');
+  await expect(desk.marked()).toHaveCount(1);
+  await expect(desk.marked().getByRole('cell', { name: 'Marlowe dental' })).toBeInViewport({ ratio: 1 });
+  await page.getByRole('button', { name: 'Yes, the same' }).click();
+  await page.getByRole('button', { name: 'Yes, the same' }).click();
+  await page.getByText('What I think each column is').click();
+  const roles = page.locator('.columns select');
+  expect(await roles.count()).toBeGreaterThan(12);
+  await page.getByRole('searchbox', { name: 'Find a column' }).fill('supplier');
+  await expect(roles).toHaveCount(1);
+  await page.getByRole('searchbox', { name: 'Find a column' }).fill('');
+  await roles.last().scrollIntoViewIfNeeded();
+  await page.getByRole('button', { name: 'What changed this week' }).click();
+  await expect(desk.said()).toBeInViewport({ ratio: 1 });
+});
+
+test('the question fits in its field when the phone turns', async ({ desk, page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await desk.open();
+  await desk.ask('how much did I sell this week vs last week');
+  for (const [width, height] of [[390, 844], [844, 390], [390, 844]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => desk.field().evaluate((field) => Math.abs(field.scrollHeight - field.clientHeight))).toBeLessThan(2);
+    const lines = await desk.field().evaluate((field) => Math.round((field.clientHeight - 11) / parseFloat(getComputedStyle(field).lineHeight)));
+    expect(lines > 1).toBe(width === 390);
+  }
 });
 
 test('a file dropped on the page opens', async ({ desk, page }) => {

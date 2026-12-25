@@ -4,7 +4,7 @@ import { SAMPLE_IDS } from '@ayb/samples';
 import { describe, expect, it } from 'vitest';
 import { answerWithRules } from '../../ask/src/index.ts';
 import { readCases } from '../../ask/test/evals/read.ts';
-import { composeAnswer, Lookup, planToDraw, reportToHtml, rowsToCsv, show, ticksFor, weeklyReport } from '../src/index.ts';
+import { composeAnswer, Lookup, planToDraw, rowsToCsv, show, ticksFor, weeklyReport } from '../src/index.ts';
 import { sampleWorld, smallWorld, TODAY, type World } from './world.ts';
 
 function answer(world: World, input: Omit<PlanInput, 'version'>, language: Language = 'en', today = TODAY): { answer: Answer; result: Result } {
@@ -99,6 +99,29 @@ describe('no number is invented', () => {
     const { result } = answer(world, { measure: { op: 'sum', column: 'sales.total' } });
     expect(invented('You sold $48,015.50.', result, [])).toEqual([]);
     expect(invented('You sold $48,015.51, 12.3% more.', result, [])).toEqual(['48,015.51', '12.3']);
+  });
+});
+
+describe('each part as a percentage of the whole', () => {
+  const total = { op: 'sum', column: 'sales.total' } as const;
+  it('says the biggest one with its amount, and draws the others with their percentage', () => {
+    const cafe = sampleWorld('cafe', 'en');
+    const block = first(cafe, { measure: total, groupBy: [{ by: 'column', column: 'sales.product' }], shown: 'share' });
+    expect([block.sentence, block.detail]).toEqual(['Avocado toast is 30.1% of what you sold: $14,430.50.', 'Next, Latte: 16.3%.']);
+    expect(block.chart.marks.map((mark) => mark.text).slice(0, 3)).toEqual(['30.1%', '16.3%', '9.3%']);
+    expect(block.chart.marks.reduce((sum, mark) => sum + Number.parseFloat(mark.text), 0)).toBeCloseTo(100, 0);
+  });
+  it('in Spanish, only for a time, and with the days and the hours in a sentence', () => {
+    const cafe = sampleWorld('cafe', 'es');
+    const sum = { op: 'sum', column: 'ventas.total' } as const;
+    const november = { column: 'ventas.fecha', range: { kind: 'absolute', from: '2026-11-01', to: '2026-11-30' } } as const;
+    expect(first(cafe, { measure: sum, time: november, groupBy: [{ by: 'column', column: 'ventas.categoria' }], shown: 'share' }, 'es').sentence).toBe('Bebidas es el 44.3% de lo que vendiste en noviembre de 2026: $1,725.25.');
+    expect(first(cafe, { measure: sum, groupBy: [{ by: 'weekday', column: 'ventas.fecha' }], sort: { by: 'value', direction: 'desc' }, limit: 1, shown: 'share' }, 'es').sentence).toBe('El sábado es el 17.0% de lo que vendiste: $8,181.25.');
+    expect(first(cafe, { measure: sum, groupBy: [{ by: 'column', column: 'ventas.hora' }], shown: 'share' }, 'es').sentence).toMatch(/^Lo de las 8:00 es el 27\.9% de lo que vendiste/);
+  });
+  it('a refund takes away from the whole: the amounts are shown', () => {
+    const world = smallWorld([['Date', 'Item', 'Total'], ['2026-12-01', 'Cup', '100'], ['2026-12-02', 'Mug', '-20']]);
+    expect(first(world, { measure: { op: 'sum', column: 'things.total' }, groupBy: [{ by: 'column', column: 'things.item' }], shown: 'share' }).sentence).not.toContain('%');
   });
 });
 
@@ -343,13 +366,6 @@ describe('the weekly report', () => {
     const world = smallWorld([['Name', 'City'], ['Ana', 'Lima'], ['Luis', 'Quito']]);
     const made = weeklyReport({ catalog: world.catalog, language: 'en', today: TODAY, run: (plan) => world.run(plan) });
     expect([made.changes, made.worth]).toEqual([[], []]);
-  });
-
-  it('becomes a page that runs nothing', () => {
-    const made = report('cafe', 'en');
-    const html = reportToHtml({ ...made, title: '<script>alert(1)</script>', changes: [{ ...(made.changes[0] as (typeof made.changes)[number]), sentence: '<img src=x onerror=alert(1)>' }] });
-    expect(html).not.toMatch(/<script|<img|https?:/);
-    expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
   });
 });
 

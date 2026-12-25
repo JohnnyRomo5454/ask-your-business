@@ -137,5 +137,6 @@ export function describePlan(plan: Plan, catalog: Catalog, today: string, langua
   const group = plan.groupBy.map((one) => `${en ? 'by' : 'por'} ${name(one.column)}${one.by === 'period' ? ` (${one.period === 'day' ? (en ? 'day' : 'día') : (en ? one.period : { week: 'semana', month: 'mes', quarter: 'trimestre', year: 'año' }[one.period])})` : one.by === 'weekday' ? (en ? ' (day of the week)' : ' (día de la semana)') : ''}`);
   const when = plan.time ? [sayRange(plan.time.range, parseIso(today) ?? 0)[language]] : [];
   const order = plan.limit !== null ? [`${plan.sort?.direction === 'asc' ? (en ? 'lowest' : 'menores') : (en ? 'highest' : 'mayores')} ${plan.limit}`] : [];
-  return [measure(plan.measure), ...group, ...plan.filters.map(filter), ...when, ...order].join(' · ');
+  const shown = plan.shown === 'share' ? [en ? 'as a percentage' : 'en porcentaje'] : [];
+  return [measure(plan.measure), ...shown, ...group, ...plan.filters.map(filter), ...when, ...order].join(' · ');
 }

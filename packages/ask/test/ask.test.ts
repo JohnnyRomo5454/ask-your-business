@@ -65,9 +65,13 @@ describe('questions that were taken for another one', () => {
     ['builder', 'en', 'how many invoices in june and how much money', 'ask {count inv; time inv.date 2026-06-01..2026-06-30} {sum inv.amount; time inv.date 2026-06-01..2026-06-30}'],
   ])('%s, %s: %s', (id, language, text, expected) => expect(briefReply(ask(id, language, text))).toBe(expected));
 
-  it('a percentage of each part cannot be said, and the offer is the one thing that shows it', () => {
-    const reply = ask('cafe', 'en', 'percentage of sales by category');
-    expect(reply.kind === 'cannot' && reply.choices.map((choice) => `${choice.label}: ${brief(choice.plan)}`)[0]).toBe('The amount of each part: sum total; by category');
+  it('a percentage of each part is the amounts, shown over the whole', () => {
+    expect(briefReply(ask('cafe', 'en', 'percentage of sales by category'))).toBe('sum total; by category; share');
+    expect(briefReply(ask('cafe', 'es', '¿Qué porcentaje de las ventas es cada producto?'))).toBe('sum total; by product; share');
+    expect(briefReply(ask('cafe', 'en', 'what percent of drinks sales was each product in November'))).toBe('sum total; by product; where category=Drinks; time date 2026-11-01..2026-11-30; share');
+    expect(briefReply(ask('builder', 'es', '¿qué porcentaje de los gastos es cada categoría?'))).toBe('sum exp.amount; by exp.category; share');
+    // A margin is already a percentage, and nobody has a part of it.
+    expect(briefReply(ask('cafe', 'en', 'percentage of profit by product'))).not.toContain('share');
   });
 
   it('two groups of days are not added up as one', () => {

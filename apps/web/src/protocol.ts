@@ -24,6 +24,8 @@ export interface DoubtView {
   readonly id: string;
   readonly question: string;
   readonly options: readonly { readonly id: string; readonly label: string }[];
+  /** The rows and the column that it is about, to have them in view while answering. */
+  readonly shows: { readonly sheet: string; readonly rows: readonly number[]; readonly column: number } | null;
 }
 
 export interface ColumnView {
@@ -116,7 +118,6 @@ export interface Requests {
   rows: { sheet: string; places: readonly number[] };
   marked: { answer: number; block: number; mark: number };
   csv: { answer: number; block: number; mark: number | null };
-  reportPage: { language: Language };
 }
 export interface Replies {
   openSample: OpenResult;
@@ -131,6 +132,5 @@ export interface Replies {
   rows: readonly RowView[];
   marked: readonly MarkedView[];
   csv: string;
-  reportPage: string;
 }
 export type Kind = keyof Requests;

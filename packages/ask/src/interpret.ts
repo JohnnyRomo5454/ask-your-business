@@ -41,6 +41,7 @@ interface Draft {
   readonly compare: Compare;
   readonly sort: Sort;
   readonly limit: number | null;
+  readonly shown: Plan['shown'];
 }
 
 /** Two or three ways to read the same words. */
@@ -149,14 +150,14 @@ export class Interpreter {
     const measure = this.#elsewhere(this.#measure(filters, groups, superlative) ?? this.#countOfNoun(groups), filters, superlative, groups);
     if (twoAsked && measure && this.#forks.length === forks) this.#oneAtATime(measure);
 
-    this.#share(measure, filters, groups);
+    this.#share(measure, filters, groups, compare);
     if (this.#bounded && this.#bareGroup) throw new Cannot('not_supported', both('only the ones over or under an amount. I can show them all in order', 'solo los que pasan de una cantidad. Puedo mostrarlos todos en orden'));
     if (superlative === 'least' && line.has('most') && groups.length > 0) this.#forks.push({
       question: both('The most or the least?', '¿El que más o el que menos?'),
       options: ([['The most', 'El que más', 'desc'], ['The least', 'El que menos', 'asc']] as const).map(([en, es, direction]) => ({ label: both(en, es), change: (one) => ({ ...one, sort: { by: 'value', direction } }) })),
     });
 
-    let draft: Draft = { measure: this.#part ?? measure, filters, time, timeRole, groups, compare, sort: null, limit: null };
+    let draft: Draft = { measure: this.#part ?? measure, filters, time, timeRole, groups, compare, sort: null, limit: null, shown: this.#shown };
     if (superlative && groups.length > 0) {
       line.take('most', 'least', 'busiest');
       draft = { ...draft, sort: { by: 'value', direction: superlative === 'most' ? 'desc' : 'asc' }, limit: this.#limit ?? (this.#many ? 5 : 1) };
@@ -178,15 +179,21 @@ export class Interpreter {
     return this.#follow(draft);
   }
 
-  /** "What percentage of sales is latte": one filter says the part, and without it there is nothing to divide. */
-  #share(measure: Measure | null, filters: readonly FilterSpec[], groups: readonly GroupSpec[]): void {
+  /**
+   * "What percentage of sales is latte": one filter says the part. "What percentage is each product": each one is a part.
+   * Without any of them there is nothing to divide.
+   */
+  #share(measure: Measure | null, filters: readonly FilterSpec[], groups: readonly GroupSpec[], compare: Compare): void {
     const amount = this.#facts.sales?.mainAmount;
     const of = measure ?? (amount ? { op: 'sum' as const, column: amount } : null);
-    if (!this.#line.has('share') || filters.length !== 1 || groups.length > 0 || (of?.op !== 'sum' && of?.op !== 'count')) return;
+    if (!this.#line.has('share') || (of?.op !== 'sum' && of?.op !== 'count')) return;
+    if (groups.length === 0 ? filters.length !== 1 : groups.length > 1 || compare !== null) return;
     this.#line.take('share');
-    this.#part = { op: 'share', of };
+    if (groups.length > 0) this.#shown = 'share';
+    this.#part = groups.length > 0 ? of : { op: 'share', of };
   }
   #part: Measure | null = null;
+  #shown: Plan['shown'] = null;
 
   /** What is not a question about the file, before trying to read it as one. */
   #refuse(): void {
@@ -950,8 +957,9 @@ export class Interpreter {
       if (money && table.mainAmount) return { op: 'sum', column: table.mainAmount };
       if (superlative || line.said.has('list') || line.has('list') || !table.mainAmount) return rowsOf(table);
       const name = this.#wordFor(concept);
-      this.#forkMeasure(both('How many, or how much money?', '¿Cuántos, o cuánto dinero?'), [
-        [both(`How many ${name.en}`, `Cuántos ${name.es}`), rowsOf(table)], [both('How much money', 'Cuánto dinero'), { op: 'sum', column: table.mainAmount }],
+      const many = concept === 'invoices' ? 'Cuántas' : 'Cuántos';
+      this.#forkMeasure(both('How many, or how much money?', `¿${many}, o cuánto dinero?`), [
+        [both(`How many ${name.en}`, `${many} ${name.es}`), rowsOf(table)], [both('How much money', 'Cuánto dinero'), { op: 'sum', column: table.mainAmount }],
       ]);
       return rowsOf(table);
     }
@@ -1225,6 +1233,7 @@ export class Interpreter {
       compare: before ? previous.compare : (draft.compare ?? previous.compare),
       sort: regrouped ? draft.sort : previous.sort,
       limit: regrouped ? draft.limit : (this.#limit ?? previous.limit),
+      shown: draft.shown ?? previous.shown,
     };
   }
 
@@ -1263,6 +1272,7 @@ export class Interpreter {
       compare: draft.time ? draft.compare : null,
       sort: none ? null : draft.sort,
       limit: none ? null : draft.limit,
+      shown: groupBy.length === 1 && !(draft.time && draft.compare) ? draft.shown : null,
     });
     if (!parsed.success) throw new Cannot('not_supported', both('all of that at once', 'todo eso a la vez'));
     return parsed.data;

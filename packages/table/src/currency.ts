@@ -15,12 +15,12 @@ export function splitCurrency(text: string): { rest: string; currency: string | 
   let currency: string | null = null;
   // At most one symbol and one code: "$1,200 CAD".
   for (let i = 0; i < 2; i++) {
-    const code = /^([A-Za-z]{3})(?=[\s\d$.(-])|(?<=[\s\d$.)-])([A-Za-z]{3})$/.exec(rest);
-    const word = (code?.[1] ?? code?.[2])?.toUpperCase();
+    const first = /^([A-Za-z]{3})[\s\d$.(-]/.exec(rest)?.[1];
+    const word = (first ?? /[\s\d$.)-]([A-Za-z]{3})$/.exec(rest)?.[1])?.toUpperCase();
     if (word && CODES.has(word)) {
       if (currency && currency !== '$' && currency !== word) return null;
       currency = word;
-      rest = (code?.[1] ? rest.slice(3) : rest.slice(0, -3)).trim();
+      rest = (first ? rest.slice(3) : rest.slice(0, -3)).trim();
       continue;
     }
     const mark = MARKS.find(([symbol]) => rest.startsWith(symbol) || rest.endsWith(symbol));

@@ -39,10 +39,11 @@ export function readNumber(text: string): NumberRead | null {
     negative = true;
   }
   const sign = (): void => {
-    const match = /^([+-])\s*(?=[\d.,$€£¥A-Za-z(])|(?<=[\d.,\s$€£¥A-Za-z%])\s*(-)$/.exec(body);
-    if (!match) return;
-    if (match[1] === '-' || match[2]) negative = !negative;
-    body = match[1] ? body.slice(match[0].length) : body.slice(0, -1).trim();
+    const before = /^([+-])\s*(?=[\d.,$€£¥A-Za-z(])/.exec(body);
+    const after = !before && /[\d.,\s$€£¥A-Za-z%]-$/.test(body);
+    if (!before && !after) return;
+    if (before?.[1] === '-' || after) negative = !negative;
+    body = before ? body.slice(before[0].length) : body.slice(0, -1).trim();
   };
   sign();
   const split = splitCurrency(body);

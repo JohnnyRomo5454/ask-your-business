@@ -1,8 +1,8 @@
-import type { Answer, AnswerBlock, Block, Catalog, Group, Language, LeftOut, Plan, Result, Unit } from '@ayb/contracts';
+import type { Answer, AnswerBlock, Block, Catalog, Group, Language, LeftOut, Plan, Result, Unit, Value } from '@ayb/contracts';
 import { compare, divide, parseIso, subtract, ZERO, type Fraction } from '@ayb/exact';
 import { chartOf, inOrder } from './chart.ts';
 import { sayDay, saySpan, show } from './format.ts';
-import { addsUp, rowsTable, sayFilters, sayNothing, sayShare, sayTotal, sayWinner, topicOf, type Topic } from './topic.ts';
+import { addsUp, rowsTable, sayFilters, sayNothing, sayShare, sayTotal, sayWhole, sayWinner, topicOf, type Topic } from './topic.ts';
 import { capital, Lookup, ROWS, sayKey, sayWhen } from './words.ts';
 
 const PERCENT: Unit = { kind: 'percent', currency: null, scale: 3 };
@@ -27,8 +27,42 @@ export function composeAnswer({ plan, result, catalog, language }: { plan: Plan;
   return { language, blocks: result.blocks.map((block) => blockOf(block, setting)), notes: notesOf(setting) };
 }
 
+/** Every part as a percentage of all of them. Null when one takes away from the rest: then a percentage says nothing. */
+function inShares(block: Block): Block | null {
+  const total = block.total.value;
+  if (!total || total.n <= 0n || block.groups.some((one) => (one.now.value?.n ?? 0n) < 0n)) return null;
+  const share = (value: Value): Value => ({ ...value, value: value.value && divide(value.value, total) });
+  return { ...block, unit: PERCENT, before: null, total: share(block.total), groups: block.groups.map((group) => ({ ...group, now: share(group.now), before: null })) };
+}
+
+/** "Avocado toast is 30.1% of what you sold: $14,430.50." */
+function shared(block: Block, shares: Block, setting: Setting): AnswerBlock {
+  const { plan, lookup, language } = setting;
+  const en = language === 'en';
+  const { winners } = ranking(shares, setting);
+  const [winner, runnerUp] = [winners[0], second(shares, setting, winners[0], plan.sort?.direction === 'asc')];
+  const chart = chartOf(setting.result.plan, shares, lookup, language, new Set(plan.limit !== null || plan.sort ? winners : []));
+  const role = lookup.role(plan.groupBy[0]?.column ?? '');
+  const name = (one: Group): string => {
+    const key = one.keys[0] ?? { kind: 'empty' as const };
+    const said = sayKey(key, role, language);
+    if (en) return said;
+    return key.kind === 'weekday' ? `el ${said}` : role === 'hour' && key.kind === 'number' ? `lo de la${key.text === '1' ? '' : 's'} ${said}` : said;
+  };
+  const percent = (one: Group): string => show(one.now.value, PERCENT, language);
+  const amount = block.groups.find((one) => one.keys === winner?.keys)?.now.value ?? null;
+  const whole = `${sayWhole(plan.measure, lookup, language)}${scopeOf(setting)}`;
+  return {
+    sentence: !winner ? '' : tidy(en ? `${capital(name(winner))} is ${percent(winner)} of ${whole}: ${show(amount, block.unit, language)}.` : `${capital(name(winner))} es el ${percent(winner)} de ${whole}: ${show(amount, block.unit, language)}.`),
+    detail: runnerUp && (en ? `Next, ${name(runnerUp)}: ${percent(runnerUp)}.` : `Después, ${name(runnerUp)}: ${percent(runnerUp)}.`),
+    headline: null, chart, rows: block.total.rows,
+  };
+}
+
 function blockOf(block: Block, setting: Setting): AnswerBlock {
   const { plan, lookup, language } = setting;
+  const shares = plan.shown === 'share' ? inShares(block) : null;
+  if (shares) return shared(block, shares, setting);
   const { winners, last } = ranking(block, setting);
   // What cannot be compared is not drawn next to it either.
   const drawn = plan.groupBy.length === 0 && startsLate(setting) !== null ? { ...block, before: null } : block;
@@ -207,7 +241,7 @@ function grouped(block: Block, setting: Setting, winners: readonly Group[], last
   return { sentence, detail: pieces.slice(0, 2).join(' ') || null };
 }
 
-function second(block: Block, setting: Setting, winner: Group, least: boolean): Group | null {
+function second(block: Block, setting: Setting, winner: Group | undefined, least: boolean): Group | null {
   const wide: Setting = { ...setting, plan: { ...setting.plan, limit: 2, sort: { by: 'value', direction: least ? 'asc' : 'desc' } } };
   return ranking(block, wide).winners.find((group) => group !== winner) ?? null;
 }

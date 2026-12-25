@@ -183,13 +183,19 @@ summary { cursor: pointer; min-height: 2.75rem; display: flex; align-items: cent
 .columns { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0 2rem; }
 .columns label { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--pale); min-height: 2.9rem; }
 .columns small { display: block; color: var(--soft); line-height: 1; }
-.columns select { max-width: 11rem; min-height: 2.4rem; background: var(--pale); border: 0; border-radius: 0.4rem; padding: 0 0.5rem; }
+/* The arrow is drawn here: each browser draws its own, and Safari changes the whole control. */
+.columns select {
+  appearance: none; max-width: 11rem; min-height: 2.4rem; border: 0; border-radius: 0.4rem; padding: 0 2rem 0 0.7rem; text-overflow: ellipsis;
+  background: var(--pale) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%236b3df5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 4.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E") no-repeat right 0.6rem center / 0.8rem;
+}
+.find { width: 100%; max-width: 22rem; min-height: 2.75rem; margin-bottom: 0.4rem; border: 2px solid var(--quiet); border-radius: 0.6rem; padding: 0 0.8rem; font: inherit; color: inherit; background: #fff; }
 .report { display: grid; gap: 0.4rem; align-content: start; }
 .report > .plain { justify-self: start; }
 .message > .plain, .report > .plain { margin-left: -0.15rem; }
 .report li button { display: grid; text-align: left; width: 100%; padding: 0.45rem 0; border-bottom: 1px solid var(--pale); }
 .report li button:hover strong { text-decoration: underline; text-decoration-color: var(--violet); text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
 .report li span { color: var(--soft); }
+.printed { display: none; }
 
 .drop { position: fixed; inset: 0; z-index: 20; background: var(--violet); color: #fff; display: grid; place-content: center; text-align: center; gap: 0.5rem; pointer-events: none; }
 .drop p:first-child { font: 800 clamp(2.5rem, 8vw, 6rem)/1 Bricolage, Hanken, sans-serif; }
@@ -240,6 +246,18 @@ summary { cursor: pointer; min-height: 2.75rem; display: flex; align-items: cent
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+/* The week on paper: only what it says. */
+@media print {
+  @page { margin: 18mm; }
+  header, .ask, .sheet, .air, .report > .plain { display: none !important; }
+  .desk, .stage { display: block; height: auto; min-height: 0; }
+  .answer { overflow: visible; padding: 0; }
+  .printed { display: block; }
+  .printed:first-child { font: 800 1.6rem/1.1 Bricolage, Hanken, sans-serif; }
+  .report .big { font: 400 1rem/1.4 Hanken, sans-serif; color: var(--soft); }
+  .report li { break-inside: avoid; }
+  .report h2 { break-after: avoid; }
 }
 @media (forced-colors: active) {
   .fill, .point { forced-color-adjust: none; }

@@ -24,7 +24,8 @@ export function Sheet({ desk, state, onPlace }: { desk: Desk; state: DeskState; 
   const [view, setView] = useState({ top: 0, height: 400 });
   const [known, setKnown] = useState<{ of: string; rows: ReadonlyMap<number, RowView> }>({ of: '', rows: NONE });
 
-  const own = useMemo(() => marked?.sets.find((set) => set.sheet === sheet?.id)?.rows ?? [], [marked, sheet?.id]);
+  const shows = state.pane.kind === 'doubt' ? (desk.doubt?.shows ?? null) : null;
+  const own = useMemo(() => marked?.sets.find((set) => set.sheet === sheet?.id)?.rows ?? (shows?.sheet === sheet?.id ? shows?.rows : null) ?? [], [marked, shows, sheet?.id]);
   const chosen = useMemo(() => new Set(own), [own]);
   const count = only ? own.length : (sheet?.count ?? 0);
   const placeOf = (line: number): number => (only ? (own[line] ?? 0) : line);
@@ -69,6 +70,13 @@ export function Sheet({ desk, state, onPlace }: { desk: Desk; state: DeskState; 
     element.scrollTop = first === undefined || only ? 0 : Math.max(0, first * ROW - ROW * 2);
     setView({ top: element.scrollTop, height: element.clientHeight });
   }, [key, own, only]);
+
+  // What a doubt asks about may be a column that is out of sight.
+  useLayoutEffect(() => {
+    const element = box.current;
+    const name = shows && shows.sheet === sheet?.id ? element?.querySelectorAll<HTMLElement>('.head [role="columnheader"]')[shows.column + 1] : null;
+    if (element) element.scrollLeft = name ? Math.max(0, name.offsetLeft + name.offsetWidth - element.clientWidth) : 0;
+  }, [key, shows]);
 
   useLayoutEffect(() => {
     onPlace({

@@ -83,6 +83,8 @@ export const Plan = z
     compare: z.enum(['previous_period', 'year_before']).nullable().default(null),
     sort: z.strictObject({ by: z.enum(['value', 'group', 'change']), direction: z.enum(['asc', 'desc']) }).nullable().default(null),
     limit: z.int().min(1).max(100).nullable().default(null),
+    /** Each part as a percentage of all of them: "what percentage of sales is each product". The calculation is the same. */
+    shown: z.literal('share').nullable().default(null),
   })
   .superRefine((plan, context) => {
     const [first, second] = plan.groupBy;
@@ -90,6 +92,7 @@ export const Plan = z
       context.addIssue({ code: 'custom', path: ['groupBy', 1], message: 'The same column twice' });
     }
     if (plan.measure.op === 'share' && plan.filters.length === 0) context.addIssue({ code: 'custom', path: ['measure'], message: 'Everything is all of it: a share needs a filter' });
+    if (plan.shown && (plan.groupBy.length !== 1 || plan.compare || (plan.measure.op !== 'sum' && plan.measure.op !== 'count'))) context.addIssue({ code: 'custom', path: ['shown'], message: 'Only the parts of one sum have a percentage of it' });
     if (plan.compare && !plan.time) context.addIssue({ code: 'custom', path: ['compare'], message: 'Nothing to compare without a time range' });
     if (plan.sort?.by === 'change' && !plan.compare) context.addIssue({ code: 'custom', path: ['sort'], message: 'No change without a comparison' });
     if ((plan.limit !== null || plan.sort !== null) && plan.groupBy.length === 0) {

@@ -85,7 +85,7 @@ describe('Plan', () => {
   it('accepts a full plan, and fills in a minimal one', () => {
     accepts(Plan, plan);
     expect(Plan.parse({ version: 1, measure: { op: 'count', table: 'sales' } })).toEqual({
-      version: 1, measure: { op: 'count', table: 'sales' }, filters: [], time: null, groupBy: [], compare: null, sort: null, limit: null,
+      version: 1, measure: { op: 'count', table: 'sales' }, filters: [], time: null, groupBy: [], compare: null, sort: null, limit: null, shown: null,
     });
   });
   it('accepts a margin: a ratio with a difference on top', () => {
@@ -103,6 +103,8 @@ describe('Plan', () => {
     ['an unknown operation', { ...plan, measure: { op: 'median', column: 'sales.total' } }],
     ['a ratio inside a ratio', { ...plan, measure: { op: 'ratio', top: { op: 'ratio' }, bottom: { op: 'count', table: 'sales' } } }],
     ['another version', { ...plan, version: 2 }],
+    ['a percentage of a comparison', { ...plan, shown: 'share' }],
+    ['a percentage without parts', { ...plan, groupBy: [], sort: null, limit: null, compare: null, shown: 'share' }],
     ['a comparison without time', { ...plan, time: null }],
     ['an order by change without comparison', { ...plan, compare: null }],
     ['a limit without groups', { ...plan, groupBy: [], sort: null }],

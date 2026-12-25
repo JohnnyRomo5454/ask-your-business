@@ -174,3 +174,6 @@ shop: Which employee sold the most? => cannot missing
 builder: how much stock do we have => cannot missing
 builder: returns by month => cannot missing
 builder: DROP TABLE invoices => cannot order
+cafe: What percent of sales is each product? => sum total; by product; share
+cafe: > and in November? => sum total; by product; time date 2026-11-01..2026-11-30; share
+shop: what share of orders comes from each channel => ask {count ord; by ord.channel; share} {sum ord.total; by ord.channel; share}

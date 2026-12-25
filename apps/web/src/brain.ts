@@ -1,4 +1,4 @@
-import { composeAnswer, inOrder, Lookup, planToDraw, reportToHtml, rowsToCsv, sayDay, sayDoubt, sayFileProblem, sayIssue, sayOptions, sayPlanProblem, sayRole, show, weeklyReport } from '@ayb/answer';
+import { composeAnswer, inOrder, Lookup, planToDraw, rowsToCsv, sayDay, sayDoubt, sayFileProblem, sayIssue, sayOptions, sayPlanProblem, sayRole, show, weeklyReport } from '@ayb/answer';
 import { answerWithRules, suggest } from '@ayb/ask';
 import { Role, type Catalog, type Choice, type Column, type Correction, type Dataset, type Language, type Mark, type Meaning, type Plan, type Report, type Result, type RowSet, type Table } from '@ayb/contracts';
 import { createEngine, type Engine } from '@ayb/engine';
@@ -66,7 +66,6 @@ export class Brain {
       rows: ({ sheet, places }) => this.#rows(sheet, places),
       marked: ({ answer, block, mark }) => this.#setsOf(answer, block, mark).map(({ table, rows }, _, all) => ({ sheet: table, rows: this.#places(table, rows), elsewhere: all.reduce((sum, one) => sum + (one.table === table ? 0 : one.rows.length), 0) })),
       csv: ({ answer, block, mark }) => rowsToCsv(this.#file.data, this.#setsOf(answer, block, mark), this.#language),
-      reportPage: ({ language }) => reportToHtml(this.#weekly(language)),
     };
     return doors[kind](request);
   }
@@ -119,8 +118,15 @@ export class Brain {
     const nameOf = (ref: string | null): string | null => (ref === null ? null : (data.tables.flatMap((table) => table.columns).find((column) => column.ref === ref)?.name ?? null));
     const asked = data.issues.filter((issue) => issue.action === 'asked');
     const doubts: DoubtView[] = [
-      ...asked.map((issue) => ({ id: issue.column ?? '', question: sayIssue(issue, nameOf(issue.column), language), options: sayOptions(issue, language) })),
-      ...meaning.doubts.map((doubt) => ({ id: doubt.id, ...sayDoubt(doubt, lookup, language) })),
+      ...asked.map((issue) => {
+        const rows = new Set(issue.rows);
+        return { id: issue.column ?? '', question: sayIssue(issue, nameOf(issue.column), language), options: sayOptions(issue, language), shows: this.#shows(data, issue.table, issue.column, (number) => rows.has(number)) };
+      }),
+      ...meaning.doubts.map((doubt) => {
+        const { merge } = doubt;
+        const cells = data.tables.flatMap((table) => table.columns).find((column) => column.ref === merge?.column)?.cells;
+        return { id: doubt.id, ...sayDoubt(doubt, lookup, language), shows: merge && cells ? this.#shows(data, doubt.table, merge.column, (_, row) => merge.variants.includes(String(cells[row]))) : null };
+      }),
     ];
     return {
       name: file.source.name,
@@ -136,6 +142,14 @@ export class Brain {
       suggestions: this.#suggestions(language),
       counting: file.dayGiven && file.source.own ? null : sayDay(parseIso(file.today) ?? 0, language),
     };
+  }
+
+  /** The places of the rows that a doubt is about. A few hundred are enough to understand it. */
+  #shows(data: Dataset, id: string | null, column: string | null, isIt: (number: number, row: number) => boolean): DoubtView['shows'] {
+    const table = data.tables.find((one) => one.id === id);
+    const rows: number[] = [];
+    for (let row = 0; table && row < table.rowNumbers.length && rows.length < 300; row++) if (isIt(table.rowNumbers[row] ?? 0, row)) rows.push(row);
+    return table && rows.length > 0 ? { sheet: table.id, rows, column: table.columns.findIndex((one) => one.ref === column) } : null;
   }
 
   /** Only questions whose answer has something to look at. */

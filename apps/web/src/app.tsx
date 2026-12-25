@@ -5,7 +5,7 @@ import { Chart } from './chart.tsx';
 import type { Desk, DeskState } from './desk.ts';
 import { calm, fly, type Rect, type Trip } from './flight.ts';
 import type { AnswerView } from './protocol.ts';
-import { save, Sheet, type SheetPlace } from './sheet.tsx';
+import { Sheet, type SheetPlace } from './sheet.tsx';
 import { FIRST_QUESTION, group, TEXT } from './text.ts';
 import { canListen, listen } from './voice.ts';
 
@@ -73,6 +73,10 @@ export function App({ desk, work, onSpeak }: { desk: Desk; work: boolean; onSpea
     const frame = requestAnimationFrame(() => requestAnimationFrame(() => travel({ bars: barsOf(answer, null), back: false }, () => setWaiting(false))));
     return () => cancelAnimationFrame(frame);
   }, [shown]);
+
+  // What comes next starts at its top, wherever the last one was left.
+  const page = `${pane.kind} ${pane.kind === 'answer' ? pane.answer.id : pane.kind === 'doubt' ? pane.at : ''}`;
+  useLayoutEffect(() => answerBox.current?.scrollTo(0, 0), [page]);
 
   const markedKey = marked ? `${marked.answer} ${marked.block} ${marked.mark}` : null;
   useLayoutEffect(() => {
@@ -167,14 +171,22 @@ function AskLine({ desk, state }: { desk: Desk; state: DeskState }) {
   /** The example writes the question while the person arrives: what it wrote is selected too, and writing replaces it. */
   const selecting = useRef(false);
   useEffect(() => setDraft(question), [question, pane]);
-  // Grows to the lines it needs.
-  useLayoutEffect(() => {
+  // Grows to the lines it needs, also when the phone turns or when the font arrives.
+  const fit = (): void => {
     const element = field.current;
     if (!element) return;
     element.style.height = 'auto';
     element.style.height = `${element.scrollHeight}px`;
-    if (selecting.current && document.activeElement === element) element.select();
+  };
+  useLayoutEffect(() => {
+    fit();
+    if (selecting.current && document.activeElement === field.current) field.current?.select();
   }, [draft]);
+  useEffect(() => {
+    window.addEventListener('resize', fit);
+    void document.fonts.ready.then(fit);
+    return () => window.removeEventListener('resize', fit);
+  }, []);
   const send = (): void => {
     desk.take();
     void desk.ask(draft);
@@ -238,7 +250,7 @@ function AnswerPane({ desk, state, waiting, onPick }: { desk: Desk; state: DeskS
     case 'upload': return (
       <div class="message upload">
         <button type="button" class="pick" onClick={onPick}><strong>{text.files}</strong><span>{text.stays}</span></button>
-        <button type="button" class="plain" onClick={() => void desk.openSample(state.business === 'own' ? 'builder' : state.business, true)}>{text.noFile}</button>
+        <button type="button" class="plain" onClick={() => void desk.openSample('builder', true)}>{text.noFile}</button>
       </div>
     );
     case 'doubt': {
@@ -302,10 +314,15 @@ function Doubt() {
   return <svg class="doubt" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1 11 6 6 11 1 6Z" /></svg>;
 }
 
+/** With more than these, finding one takes longer than writing its name. */
+const MANY_COLUMNS = 12;
+const plain = (text: string): string => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+
 /** What was understood of a file, to trust it before asking. */
 function Ready({ desk, state }: { desk: Desk; state: DeskState }) {
   const { file, language, suggestions } = state;
   const text = TEXT[language];
+  const [find, setFind] = useState('');
   if (!file.own) return null;
   const total = file.sheets.reduce((sum, sheet) => sum + sheet.count, 0);
   return (
@@ -318,10 +335,11 @@ function Ready({ desk, state }: { desk: Desk; state: DeskState }) {
       <h2>{text.noticed}</h2>
       {file.found.length === 0 ? <p>{text.nothingNoticed}</p> : <ul class="found">{file.found.map((one, i) => <li key={i}>{one}</li>)}</ul>}
       {file.counting && <p>{text.counting(file.counting)}</p>}
-      <details>
+      <details onToggle={(event) => { if (event.currentTarget.open) event.currentTarget.scrollIntoView({ block: 'start', behavior: calm() ? 'auto' : 'smooth' }); }}>
         <summary>{text.columns}</summary>
+        {file.columns.length > MANY_COLUMNS && <input class="find" type="search" value={find} placeholder={text.findColumn} aria-label={text.findColumn} onInput={(event) => setFind(event.currentTarget.value)} />}
         <ul class="columns">
-          {file.columns.map((column) => (
+          {file.columns.filter((column) => plain(column.name).includes(plain(find))).map((column) => (
             <li key={column.ref}>
               <label>
                 <span>{file.sheets.length > 1 && <small>{column.sheet}</small>}{column.name}</span>
@@ -354,11 +372,13 @@ function ReportPane({ desk, state }: { desk: Desk; state: DeskState }) {
   );
   return (
     <div class="report">
+      <p class="printed">{report.title}</p>
+      <p class="printed">{state.business === 'own' ? state.file.name : text.businesses[state.business]}</p>
       <p class="big" role="status">{report.span}</p>
       {part(text.changed, 'changes')}
       {part(text.worth, 'worth')}
       {report.notes.map((note) => <p key={note}><Doubt />{note}</p>)}
-      <button type="button" class="plain" onClick={() => void desk.reportPage().then((page) => save(page, 'report.html', 'text/html'))}>{text.downloadReport}</button>
+      <button type="button" class="plain" onClick={() => window.print()}>{text.printReport}</button>
     </div>
   );
 }

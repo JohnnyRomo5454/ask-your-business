@@ -1,5 +1,5 @@
 import { Plan, type Catalog, type CatalogColumn, type CatalogTable, type ColumnRef, type Group, type IsoDay, type Language, type Measure, type PlanInput, type Report, type ReportItem, type Result, type Role, type SimpleMeasure, type TableId, type Unit } from '@ayb/contracts';
-import { compare, divide, parseIso, startOf, subtract, ZERO, type Fraction } from '@ayb/exact';
+import { compare, decimalToString, divide, parseIso, round, startOf, subtract, ZERO, type Fraction } from '@ayb/exact';
 import { saySpan, show } from './format.ts';
 import { topicOf } from './topic.ts';
 import { both, capital, Lookup, ROWS, sayKey, type Both } from './words.ts';
@@ -65,7 +65,7 @@ class Writer {
     const several = this.#input.catalog.tables.some((table) => table.columns.some((column) => column.type === 'money' && column.currency === null));
     return {
       language,
-      title: this.#en ? 'Your week' : 'Tu semana',
+      title: this.#en ? 'What changed this week' : 'Qué cambió esta semana',
       span: this.#en ? `${capital(span)}, against the week before` : `${capital(span)}, contra la semana anterior`,
       changes: changes.map((found) => found.item),
       worth: this.#worth().slice(0, 5),
@@ -264,9 +264,10 @@ class Writer {
     const ranked = this.#ranked({ op: 'average', column: days.ref }, customer.ref);
     const [first, next] = ranked?.groups ?? [];
     if (!ranked || !first?.now.value || !next?.now.value || !more(first.now.value, part(7n, 1n)) || !more(first.now.value, { n: next.now.value.n * 3n, d: next.now.value.d })) return null;
+    const [most, then] = [decimalToString(round(first.now.value, 1)), decimalToString(round(next.now.value, 1))];
     return {
-      sentence: this.#say(`${this.#name(first, customer.ref)} pays late: ${this.#show(first.now.value, ranked.unit)} days on average.`, `${this.#name(first, customer.ref)} paga tarde: ${this.#show(first.now.value, ranked.unit)} días en promedio.`),
-      because: this.#say(`The next one, ${this.#name(next, customer.ref)}, takes ${this.#show(next.now.value, ranked.unit)}.`, `El siguiente, ${this.#name(next, customer.ref)}, tarda ${this.#show(next.now.value, ranked.unit)}.`), plan: ranked.plan,
+      sentence: this.#say(`${this.#name(first, customer.ref)} pays late: ${most} days on average.`, `${this.#name(first, customer.ref)} paga tarde: ${most} días en promedio.`),
+      because: this.#say(`The next one, ${this.#name(next, customer.ref)}, is ${then} days late.`, `El siguiente, ${this.#name(next, customer.ref)}, tarda ${then} días.`), plan: ranked.plan,
     };
   }
 

@@ -29,7 +29,7 @@ export function plain(text: string): string {
     .toLowerCase()
     .replace(/[’'`´]/g, '')
     .replace(/[^\p{L}\p{N}$%.,/:"-]+/gu, ' ')
-    .replace(/(?<![\p{N}])[.,/:-]|[.,/:-](?![\p{N}])/gu, ' ')
+    .replace(/[.,/:-]/g, (symbol, at: number, all: string) => (/\p{N}/u.test(all.charAt(at - 1)) && /\p{N}/u.test(all.charAt(at + 1)) ? symbol : ' '))
     .replace(/\s+/g, ' ')
     .trim();
 }

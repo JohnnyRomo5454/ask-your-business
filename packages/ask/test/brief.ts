@@ -59,6 +59,7 @@ export function brief(plan: Plan): string {
     plan.compare && `vs ${plan.compare}`,
     first && sort !== usual && `sort ${sort}`,
     plan.limit !== null && `limit ${plan.limit}`,
+    plan.shown,
   ].filter(Boolean).join('; ');
 }
 

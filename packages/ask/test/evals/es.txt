@@ -170,3 +170,6 @@ tienda: ¿Qué empleado vendió más? => cannot missing
 obra: ¿cuánto inventario tenemos? => cannot missing
 obra: devoluciones por mes => cannot missing
 obra: ¿cuál es la talla más vendida? => cannot missing
+cafe: ¿Qué porcentaje de las ventas es cada producto? => sum total; by product; share
+cafe: > ¿y en noviembre? => sum total; by product; time date 2026-11-01..2026-11-30; share
+tienda: ¿qué porcentaje de los pedidos viene de cada canal? => ask {count ord; by ord.channel; share} {sum ord.total; by ord.channel; share}

@@ -126,13 +126,4 @@ describe('what goes out of the page', () => {
     expect(csv).toMatch(/1\+1/);
     for (const line of csv.split(/\r?\n/).slice(1).filter(Boolean)) for (const field of line.split(',')) expect(field.replace(/^"/, '')).not.toMatch(/^[\s\u200b]*[=+@＝]|^[\s\u200b]*-\D|^[\s\u200b]*-\d+\+/);
   });
-
-  it('the weekly report is a page without anything that runs or that calls another site', () => {
-    const { brain } = open(list(Array.from({ length: 28 }, (_, i) => (i % 2 ? '<img src=https://bad.test/x onerror=alert(1)>' : '</title><script>alert(1)</script>'))));
-    const page = brain.handle('reportPage', { language: 'en' });
-    expect(page).toContain('&lt;img src=');
-    const tags = [...page.matchAll(/<\/?([a-z][a-z0-9]*)([^>]*)>/gi)];
-    expect([...new Set(tags.map(([, name]) => name))].filter((name) => /^(?:img|script|iframe|link|object|embed|form|a|base|svg)$/i.test(name ?? ''))).toEqual([]);
-    expect(tags.filter(([, , attributes]) => /\s(?:on\w+|src|href)\s*=|url\(/i.test(attributes ?? ''))).toEqual([]);
-  });
 });

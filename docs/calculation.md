@@ -5,7 +5,7 @@
 - **Months without sales** are zero, not a gap. Weeks that have not come yet are not shown. A period that is not over, or that the range cuts, is marked.
 - **Comparing.** If the month is at day 13, it is compared with the first 13 days of the one before. 31 March goes with 28 February. A week is compared with the one 52 weeks before, so that a Monday meets a Monday.
 - **Currencies.** One answer per currency. A sum in dollars is never divided by the count of all the rows.
-- **A percentage of the total.** The whole is everything in the same time, without the filters that say the part. The rows it shows are the ones of the part.
+- **A percentage of the total.** The whole is everything in the same time, without the filters that say the part. The rows it shows are the ones of the part. Asked for each part at once, every group is divided by the sum of all of them. When some group takes away from the total, there is no percentage and the amounts are shown.
 - **Profit in a month.** When what came in and what went out are in two sheets, each one counts on its own date, and the answer says so.
 - **A file that starts later** than the time it is compared with has nothing to compare: the answer says from when it has data, and gives no percentage.
 - **Sheets.** Rows only travel from the many to the one: from a payment to its invoice, never back, so nothing is counted twice.
