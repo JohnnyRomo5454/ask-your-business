@@ -120,7 +120,7 @@ export function Sheet({ desk, state, onPlace }: { desk: Desk; state: DeskState; 
 function Line({ line, row, sheet, template, marked, language }: { line: number; row: RowView | undefined; sheet: SheetView; template: string; marked: boolean; language: Language }) {
   return (
     <div class={marked ? 'line marked' : 'line'} role="row" aria-rowindex={line + 2} aria-selected={marked} style={{ gridTemplateColumns: template, top: `${line * ROW}px` }}>
-      <span role="rowheader" class="row-number">{row?.number ?? ''}</span>
+      <span role={row ? 'rowheader' : 'cell'} class="row-number">{row?.number ?? ''}</span>
       {sheet.columns.map((column, i) => (
         <span key={i} role="cell" class={`${column.right ? 'right' : ''}${row?.odd.includes(i) ? ' odd' : ''}`} title={row?.odd.includes(i) ? TEXT[language].notValue : undefined}>{row?.cells[i] ?? ''}</span>
       ))}
