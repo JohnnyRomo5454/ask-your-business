@@ -111,6 +111,10 @@ test.describe('without a mouse', () => {
   });
 });
 
+test('the names under the bars have their place at every width', async ({ desk }) => {
+  await desk.everyWidth();
+});
+
 test.describe('where it lives', () => {
   test('the browser itself refuses to send anything out of the page', async ({ desk, page }) => {
     await desk.open();

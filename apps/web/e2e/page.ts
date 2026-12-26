@@ -44,6 +44,29 @@ export class Desk {
   async landed(): Promise<void> {
     await expect(this.page.locator('.chart.waiting')).toHaveCount(0);
   }
+  /** Names under the bars that touch the one before. */
+  crowded = (): Promise<(string | null)[]> => this.page.evaluate(() => {
+    const range = document.createRange();
+    const places = [...document.querySelectorAll('.names')].map((names) => [...names.children].filter((name) => name.textContent?.trim()).map((name) => {
+      range.selectNodeContents(name);
+      const { left, right } = range.getBoundingClientRect();
+      return { left, right, text: name.textContent };
+    }));
+    return places.flatMap((names) => names.filter(({ left }, i) => i > 0 && left - (names[i - 1]?.right ?? 0) < 3).map(({ text }) => text));
+  });
+  async everyWidth(): Promise<void> {
+    await this.page.emulateMedia({ reducedMotion: 'reduce' });
+    await this.open('#es');
+    for (const question of ['qué producto vende más', 'ventas por mes', 'ventas por día en noviembre', 'ventas por categoría']) {
+      await this.ask(question);
+      await this.landed();
+      for (const width of [360, 430, 560, 600, 660, 700, 820, 1024, 1100, 1140, 1180, 1240, 1440, 1920]) {
+        await this.page.setViewportSize({ width, height: 900 });
+        await this.page.waitForTimeout(50);
+        expect(await this.crowded(), `${question} at ${width}`).toEqual([]);
+      }
+    }
+  }
   /** Nothing goes out of the window, and axe has nothing to say. */
   async sound(): Promise<void> {
     await this.landed();
@@ -54,6 +77,7 @@ export class Desk {
       return [document.documentElement.scrollWidth > width ? 'page' : '', ...[...document.querySelectorAll('.desk *')].filter((element) => !boxed(element) && element.getBoundingClientRect().right > width + 1).map((element) => element.outerHTML.slice(0, 90))].filter(Boolean);
     });
     expect(wide).toEqual([]);
+    expect(await this.crowded()).toEqual([]);
     const { violations } = await new AxeBuilder({ page: this.page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze();
     expect(violations.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.html.slice(0, 100)).join(' | ')}`)).toEqual([]);
   }

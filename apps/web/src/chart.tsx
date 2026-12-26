@@ -13,18 +13,19 @@ interface ChartProps {
   readonly onMark: (mark: number, name: string) => void;
 }
 
-/** Names wider than their place, in letters of the label. */
-const LETTER = 7.1;
+/** How wide a letter is, at the normal size of the browser: names wider than their place are drawn in another way. */
+const LETTER = 7.4;
 const VALUE_LETTER = 8.4;
 const TICK_LETTER = 7;
 
 function useSize() {
   const ref = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ width: 0, height: 0 });
+  const [size, setSize] = useState({ width: 0, height: 0, zoom: 1 });
   useLayoutEffect(() => {
     const element = ref.current;
     if (!element) return;
-    const measure = (): void => setSize({ width: element.clientWidth, height: element.clientHeight });
+    // Who sees less asks the browser for bigger letters, and then less of them fit.
+    const measure = (): void => setSize({ width: element.clientWidth, height: element.clientHeight, zoom: (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16 });
     measure();
     const watch = new ResizeObserver(measure);
     watch.observe(element);
@@ -36,7 +37,7 @@ function useSize() {
 const nameOf = (mark: MarkView, block: BlockView): string => (block.series[mark.series] ? `${block.series[mark.series]}, ${mark.label}` : mark.label);
 
 /** The numbers of the scale have their own place on the left: over the bars they would dirty them. */
-const gutterOf = (block: BlockView): string => `${Math.max(...block.ticks.map((tick) => tick.text.length), 0) * TICK_LETTER + 6}px`;
+const gutterOf = (block: BlockView, zoom: number): number => Math.max(...block.ticks.map((tick) => tick.text.length), 0) * TICK_LETTER * zoom + 6;
 const Ticks = ({ block }: { block: BlockView }) => <>{block.ticks.map((tick) => <div key={tick.at} class="tick" style={{ bottom: `${tick.at * 100}%` }}><span>{tick.text}</span></div>)}</>;
 
 /** With something under zero, the thick line is at zero and not at the bottom. */
@@ -56,7 +57,7 @@ export function shortNames(labels: readonly string[], every: number): (string | 
   });
 }
 /** One name of every so many, so that they do not step on each other. */
-const everyOf = (labels: readonly string[], slot: number): number => Math.max(1, Math.ceil((Math.max(...labels.flatMap((label) => label.split(' ').map((word) => word.length))) * LETTER + 4) / slot));
+const everyOf = (labels: readonly string[], slot: number, letter: number): number => Math.max(1, Math.ceil((Math.max(...labels.flatMap((label) => label.split(' ').map((word) => word.length))) * letter + 4) / slot));
 
 function describe(mark: MarkView, block: BlockView, language: Language): string {
   const text = TEXT[language];
@@ -97,20 +98,24 @@ function Bar({ mark, index, block, language, chosen, onMark, across }: ChartProp
 /** Bars that stand up, or that lie down when their names do not fit under them. */
 function Bars(props: ChartProps) {
   const { block } = props;
-  const { ref, width, height } = useSize();
+  const { ref, width, height, zoom } = useSize();
   const names = [...new Map(block.marks.map((mark) => [mark.label, mark])).values()];
-  const slot = width / Math.max(1, names.length);
-  const longestWord = Math.max(...names.flatMap((mark) => mark.label.split(' ').map((word) => word.length)));
-  const lying = !block.ordered && (longestWord * LETTER > slot - 6 || Math.max(...names.map((mark) => mark.label.length)) * LETTER > (slot - 6) * 2.6);
-  const widest = Math.max(...block.marks.map((mark) => mark.text.length)) * VALUE_LETTER;
+  const letter = LETTER * zoom;
   const single = block.series.length <= 1;
+  // Every value if they fit; if not, only the one that the sentence talks about, and the scale takes its own place.
+  const widest = Math.max(...block.marks.map((mark) => mark.text.length)) * VALUE_LETTER * zoom;
+  const all = single && widest < width / Math.max(1, names.length) + 2;
+  const gutter = all ? 0 : gutterOf(block, zoom);
+  const slot = (width - gutter) / Math.max(1, names.length);
+  const longestWord = Math.max(...names.flatMap((mark) => mark.label.split(' ').map((word) => word.length)));
+  const lying = !block.ordered && (longestWord * letter > slot - 6 || Math.max(...names.map((mark) => mark.label.length)) * letter > (slot - 6) * 2.6);
 
   if (lying) {
-    const line = Math.max(28, Math.min(46, height / block.marks.length));
+    const line = Math.max(28 * zoom, Math.min(46 * zoom, height / block.marks.length));
     return (
       <div class="lying" ref={ref} tabIndex={line * block.marks.length > height + 1 ? 0 : -1}>
         {width > 0 && block.marks.map((mark, i) => (
-          <div key={i} class="lying-line" style={{ height: `${line}px` }}>
+          <div key={i} class="lying-line" style={{ height: `${line}px`, '--value': `${widest}px` }}>
             <span class="name" aria-hidden="true">{nameOf(mark, block)}</span>
             <span class="track"><Bar {...props} mark={mark} index={i} across /></span>
             <span class={mark.strong ? 'value strong' : 'value'} aria-hidden="true">{mark.text}</span>
@@ -121,13 +126,11 @@ function Bars(props: ChartProps) {
   }
   // A thin bar is touched in all of its place, up to the next one.
   const touch = (mark: MarkView): number => (single ? Math.max(mark.width, 1 / names.length) : mark.width);
-  // Every value if they fit; if not, only the one that the sentence talks about.
-  const all = single && widest < slot + 2;
   const labels = names.map((mark) => mark.label);
-  const shown = shortNames(labels, everyOf(labels, slot));
+  const shown = shortNames(labels, everyOf(labels, slot, letter));
   const [only] = names.filter((mark) => mark.strong).length === 1 ? names.filter((mark) => mark.strong) : [];
   return (
-    <div class="standing" style={{ paddingLeft: all ? 0 : gutterOf(block) }}>
+    <div class="standing" style={{ paddingLeft: `${gutter}px` }}>
       <div class={plotOf(block)} ref={ref}>
         <Zero block={block} />
         {!all && <Ticks block={block} />}
@@ -141,7 +144,7 @@ function Bars(props: ChartProps) {
       <div class="names" aria-hidden="true">
         {names.map((mark, i) => (
           <span key={mark.label} class={mark.strong ? 'strong' : ''} style={{ width: `${100 / names.length}%` }}>
-            {shown[i] ?? (mark === only ? mark.label : '')}{mark.incomplete && slot > 60 && <em>{TEXT[props.language].soFar}</em>}
+            {shown[i] ?? (mark === only ? mark.label : '')}{mark.incomplete && slot > 60 * zoom && <em>{TEXT[props.language].soFar}</em>}
           </span>
         ))}
       </div>
@@ -152,14 +155,14 @@ function Bars(props: ChartProps) {
 /** Many periods, or several lines. One stop for the keyboard, and the arrows go from point to point. */
 function Line(props: ChartProps) {
   const { block, language, chosen, onMark } = props;
-  const { ref, width } = useSize();
+  const { ref, width, zoom } = useSize();
   const [near, setNear] = useState<number | null>(null);
   const series = [...new Set(block.marks.map((mark) => mark.series))].sort((a, b) => a - b);
   const top = (mark: MarkView): number => (mark.negative ? mark.start : mark.start + mark.size);
   const shown = near ?? chosen;
   const current = shown === null ? null : block.marks[shown];
   const names = block.marks.filter((mark) => mark.series === series[0]);
-  const labels = shortNames(names.map((mark) => mark.label), Math.max(1, Math.ceil((names.length * 44) / Math.max(1, width))));
+  const labels = shortNames(names.map((mark) => mark.label), Math.max(1, Math.ceil((names.length * 44 * zoom) / Math.max(1, width - gutterOf(block, zoom)))));
   const pick = (event: { clientX: number; clientY: number; currentTarget: HTMLElement }): number => {
     const { left, top: up, width: w, height: h } = event.currentTarget.getBoundingClientRect();
     const [x, y] = [(event.clientX - left) / w, 1 - (event.clientY - up) / h];
@@ -184,7 +187,7 @@ function Line(props: ChartProps) {
     if (index >= 0) setNear(index);
   };
   return (
-    <div class="standing" style={{ paddingLeft: gutterOf(block) }}>
+    <div class="standing" style={{ paddingLeft: `${gutterOf(block, zoom)}px` }}>
       <div class={plotOf(block)} ref={ref}>
         <Zero block={block} />
         <Ticks block={block} />
