@@ -64,6 +64,7 @@ export class Desk {
         await this.page.setViewportSize({ width, height: 900 });
         await this.page.waitForTimeout(50);
         expect(await this.crowded(), `${question} at ${width}`).toEqual([]);
+        expect(await this.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${question} at ${width}`).toBe(0);
       }
     }
   }
